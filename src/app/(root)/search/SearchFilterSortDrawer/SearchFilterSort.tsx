@@ -77,7 +77,7 @@ export const SearchFilterSort = async ({ categories, searchParams }: SearchFilte
   ====================== */
 
   return (
-    <section className='w-65 space-y-6 p-4'>
+    <section className='flex h-full w-65 flex-col px-4 pt-4'>
       {/* Search */}
 
       <div className='flex gap-2'>
@@ -94,116 +94,118 @@ export const SearchFilterSort = async ({ categories, searchParams }: SearchFilte
         </Button>
       </div>
 
-      {/* Category */}
+      <div className='min-h-0 flex-1 space-y-6 overflow-y-auto pt-6 pb-4'>
+        {/* Category */}
 
-      <div>
-        <h2 className='text-primary text-xl font-semibold'>CATEGORY</h2>
+        <div>
+          <h2 className='text-primary text-xl font-semibold'>CATEGORY</h2>
 
-        <ul className='text-secondary space-y-1'>
-          <li>
-            <Link
-              className={`${(searchParams.category === DEFAULT_SEARCH_PARAMS.category || searchParams.category === '') && 'font-bold'}`}
-              href={getFilterUrl({
-                searchParams,
-                newCategory: DEFAULT_SEARCH_PARAMS.category
-              })}
-            >
-              All
-            </Link>
-          </li>
-          {renderCategories()}
-        </ul>
-      </div>
-
-      {/* Price */}
-
-      <div>
-        <h2 className='text-primary text-xl font-semibold'>PRICE</h2>
-
-        <ul className='text-secondary space-y-1'>
-          <li>
-            <Link
-              className={`${searchParams.price === DEFAULT_SEARCH_PARAMS.price && 'font-bold'}`}
-              href={getFilterUrl({
-                searchParams,
-                newPrice: DEFAULT_SEARCH_PARAMS.price
-              })}
-            >
-              All
-            </Link>
-          </li>
-          {prices.map((p) => (
-            <li key={p.value}>
+          <ul className='text-secondary space-y-1'>
+            <li>
               <Link
-                className={`${searchParams.price === p.value && 'font-bold'}`}
+                className={`${(searchParams.category === DEFAULT_SEARCH_PARAMS.category || searchParams.category === '') && 'font-bold'}`}
                 href={getFilterUrl({
                   searchParams,
-                  newPrice: p.value
+                  newCategory: DEFAULT_SEARCH_PARAMS.category
                 })}
               >
-                {p.name}
+                All
               </Link>
             </li>
-          ))}
-        </ul>
-      </div>
+            {renderCategories()}
+          </ul>
+        </div>
 
-      {/* Rating */}
+        {/* Price */}
 
-      <div>
-        <h2 className='text-primary text-xl font-semibold'>RATING</h2>
+        <div>
+          <h2 className='text-primary text-xl font-semibold'>PRICE</h2>
 
-        <ul className='text-secondary space-y-1'>
-          <li>
-            <Link
-              className={`${searchParams.rating === DEFAULT_SEARCH_PARAMS.rating && 'font-bold'}`}
-              href={getFilterUrl({
-                searchParams,
-                newRating: DEFAULT_SEARCH_PARAMS.rating
-              })}
-            >
-              All
-            </Link>
-          </li>
-
-          {ratings.map((r) => (
-            <li key={r}>
+          <ul className='text-secondary space-y-1'>
+            <li>
               <Link
-                className={`${searchParams.rating === r.toString() && 'font-bold'}`}
+                className={`${searchParams.price === DEFAULT_SEARCH_PARAMS.price && 'font-bold'}`}
                 href={getFilterUrl({
                   searchParams,
-                  newRating: `${r}`
+                  newPrice: DEFAULT_SEARCH_PARAMS.price
                 })}
               >
-                {`${r}+ stars`}
+                All
               </Link>
             </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Sort By */}
-
-      <div>
-        <h2 className='text-primary text-xl font-semibold'>SORT BY</h2>
-
-        <ul className='text-secondary space-y-1'>
-          {sortOrders.map((item) => {
-            return (
-              <li key={item}>
+            {prices.map((p) => (
+              <li key={p.value}>
                 <Link
-                  className={`${searchParams.sort === item && 'font-bold'}`}
+                  className={`${searchParams.price === p.value && 'font-bold'}`}
                   href={getFilterUrl({
                     searchParams,
-                    newSort: item
+                    newPrice: p.value
                   })}
                 >
-                  {item}
+                  {p.name}
                 </Link>
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        </div>
+
+        {/* Rating */}
+
+        <div>
+          <h2 className='text-primary text-xl font-semibold'>RATING</h2>
+
+          <ul className='text-secondary space-y-1'>
+            <li>
+              <Link
+                className={`${searchParams.rating === DEFAULT_SEARCH_PARAMS.rating && 'font-bold'}`}
+                href={getFilterUrl({
+                  searchParams,
+                  newRating: DEFAULT_SEARCH_PARAMS.rating
+                })}
+              >
+                All
+              </Link>
+            </li>
+
+            {ratings.map((r) => (
+              <li key={r}>
+                <Link
+                  className={`${searchParams.rating === r.toString() && 'font-bold'}`}
+                  href={getFilterUrl({
+                    searchParams,
+                    newRating: `${r}`
+                  })}
+                >
+                  {`${r}+ stars`}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Sort By */}
+
+        <div>
+          <h2 className='text-primary text-xl font-semibold'>SORT BY</h2>
+
+          <ul className='text-secondary space-y-1'>
+            {sortOrders.map((item) => {
+              return (
+                <li key={item}>
+                  <Link
+                    className={`${searchParams.sort === item && 'font-bold'}`}
+                    href={getFilterUrl({
+                      searchParams,
+                      newSort: item
+                    })}
+                  >
+                    {item}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       </div>
     </section>
   )

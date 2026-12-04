@@ -36,7 +36,7 @@ export const SearchFilterSortDrawer = async ({ categories, searchParams }: Searc
       </DrawerTrigger>
 
       <DrawerContent
-        className='h-full max-w-sm'
+        className='border-primary max-w-sm'
         overlayProps={{
           className: 'backdrop-blur-none'
         }}

@@ -48,7 +48,7 @@ data-[vaul-drawer-direction=top]:border-b
 
 const baseClasses = `
 group/drawer-content
-bg-card fixed z-50 flex h-auto flex-col overflow-y-auto overflow-x-hidden
+bg-card fixed z-50 flex h-auto flex-col
 ${BOTTOM_MIXIN}
 ${LEFT_MIXIN}
 ${RIGHT_MIXIN}
