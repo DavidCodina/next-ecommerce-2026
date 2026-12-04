@@ -78,8 +78,8 @@ export const updateUser: UpdateUser = async (userId, input) => {
       success: zodSuccess
     } = AdminUpdateUserSchema.safeParse({
       name: input.name,
-      email: input.email,
       role: input.role
+      // email: input.email,
     })
 
     if (zodSuccess === false) {
@@ -94,7 +94,7 @@ export const updateUser: UpdateUser = async (userId, input) => {
     }
 
     /* ======================
-         Existence Check.
+         Existence Check
     ====================== */
 
     const userExists = await prisma.user.findFirst({

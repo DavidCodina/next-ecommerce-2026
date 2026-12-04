@@ -18,6 +18,8 @@ import {
 } from '@/components'
 import { ServerPagination } from '@/components/ServerPagination'
 import { DeleteProductDialog } from './DeleteProductDialog'
+import { AdminSearch } from '../AdminSearch'
+
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -131,24 +133,12 @@ const PageAdminProducts = async (props: PageAdminProductsProps) => {
 
   const renderControls = () => {
     return (
-      <div className='mb-2 flex flex-wrap items-center justify-between'>
-        {query && (
-          <div className='text-sm'>
-            Filter: <span className='italic'>{query}</span>
-          </div>
-        )}
+      <div className='mb-2 flex flex-wrap items-center gap-2'>
+        <AdminSearch placeholder='Search by name...' />
 
-        <div className='ml-auto flex flex-wrap items-center gap-2'>
-          {query && (
-            <Button size='xs' asChild>
-              <Link href='/admin/products'>Remove Filter</Link>
-            </Button>
-          )}
-
-          <Button asChild size='xs'>
-            <Link href='/admin/products/create'>Create Product</Link>
-          </Button>
-        </div>
+        <Button asChild size='xs'>
+          <Link href='/admin/products/create'>Create Product</Link>
+        </Button>
       </div>
     )
   }

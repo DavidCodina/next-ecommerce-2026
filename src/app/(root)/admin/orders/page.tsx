@@ -18,6 +18,7 @@ import {
 } from '@/components'
 import { ServerPagination } from '@/components/ServerPagination'
 import { DeleteOrderDialog } from './DeleteOrderDialog'
+import { AdminSearch } from '../AdminSearch'
 
 import type { Metadata } from 'next'
 
@@ -34,14 +35,13 @@ type PageProps = {
 /* ========================================================================
                                 PageAdminOrders
 ======================================================================== */
-// # We need to be able to add the query filter
 
 export const instant = false
 
 const PageAdminOrders = async (props: PageProps) => {
   // # Here we should ask AI what's the best practice for validating the searchParm.
   // # In theory, someone could still pass in 'abc123'
-  const { page = 1, query = '' } = await props.searchParams
+  const { page = '1', query = '' } = await props.searchParams
   const pageAsNumber = Number(page)
 
   const {
@@ -139,17 +139,9 @@ const PageAdminOrders = async (props: PageProps) => {
   ====================== */
 
   const renderControls = () => {
-    if (!query) return null
-
     return (
-      <div className='mb-2 flex flex-wrap items-center justify-between'>
-        <div className='text-sm'>
-          Filter: <span className='italic'>{query}</span>
-        </div>
-
-        <Button size='xs' asChild>
-          <Link href='/admin/orders'>Remove Filter</Link>
-        </Button>
+      <div className='mb-2'>
+        <AdminSearch placeholder='Search by name...' />
       </div>
     )
   }

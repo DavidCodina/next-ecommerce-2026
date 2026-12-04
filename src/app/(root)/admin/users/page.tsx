@@ -20,6 +20,7 @@ import {
 import { getAllUsers } from '@/server-functions'
 import { ServerPagination } from '@/components/ServerPagination'
 import { DeleteUserDialog } from './DeleteUserDialog'
+import { AdminSearch } from '../AdminSearch'
 
 export const metadata: Metadata = {
   title: 'Admin Users'
@@ -43,7 +44,7 @@ export const instant = false
 const PageAdminUsers = async (props: PageProps) => {
   // # Here we should ask AI what's the best practice for validating the searchParam.
   // # In theory, someone could still pass in 'abc123'
-  const { page = 1, query = '' } = await props.searchParams
+  const { page = '1', query = '' } = await props.searchParams
   const pageAsNumber = Number(page)
 
   const {
@@ -140,17 +141,9 @@ const PageAdminUsers = async (props: PageProps) => {
   ====================== */
 
   const renderControls = () => {
-    if (!query) return null
-
     return (
-      <div className='mb-2 flex flex-wrap items-center justify-between'>
-        <div className='text-sm'>
-          Filter: <span className='italic'>{query}</span>
-        </div>
-
-        <Button size='xs' asChild>
-          <Link href='/admin/users'>Remove Filter</Link>
-        </Button>
+      <div className='mb-2'>
+        <AdminSearch placeholder='Search by name...' />
       </div>
     )
   }

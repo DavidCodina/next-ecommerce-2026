@@ -31,16 +31,16 @@ export const UpdateUserForm = ({ user }: UpdateUserFormProps) => {
 
   const [isPending, startTransition] = useTransition()
 
-  const [name, setName] = useState(() => {
-    if (user && typeof user === 'object' && typeof user.name === 'string') {
-      return user.name
+  const [email, setEmail] = useState(() => {
+    if (user && typeof user === 'object' && typeof user.email === 'string') {
+      return user.email
     }
     return ''
   })
 
-  const [email, setEmail] = useState(() => {
-    if (user && typeof user === 'object' && typeof user.email === 'string') {
-      return user.email
+  const [name, setName] = useState(() => {
+    if (user && typeof user === 'object' && typeof user.name === 'string') {
+      return user.name
     }
     return ''
   })
@@ -70,8 +70,8 @@ export const UpdateUserForm = ({ user }: UpdateUserFormProps) => {
       success: zodSuccess
     } = AdminUpdateUserFormSchema.safeParse({
       name,
-      email,
       role
+      // email
     })
 
     if (zodSuccess === false) {
@@ -145,7 +145,7 @@ export const UpdateUserForm = ({ user }: UpdateUserFormProps) => {
   }
 
   /* ======================
-        renderRoleSelect()
+      renderRoleSelect()
   ====================== */
 
   const renderRoleSelect = () => {
@@ -177,9 +177,7 @@ export const UpdateUserForm = ({ user }: UpdateUserFormProps) => {
           //   validateSelect(value)
           // }
         }}
-        // placeholder={
-        //   <span className='rounded-full bg-blue-100 px-2'>Select Fruit...</span>
-        // }
+        placeholder={<span className=''>Select Role...</span>}
 
         // touched={selectTouched}
       >
@@ -202,6 +200,36 @@ export const UpdateUserForm = ({ user }: UpdateUserFormProps) => {
       className='bg-card mx-auto max-w-xl space-y-4 rounded-lg border p-4 shadow'
       noValidate
     >
+      {/* Email 
+      ⚠️ Note: The tutorial actually had this Input disabled.
+      Presumably, it was only included to help the admin visually
+      verify who the user being updated is. In practice, if you 
+      change the email directly on the user record it could potentially 
+      make Better Auth get out of sync. 
+      
+      That said, being able to update a user's email and even password is
+      a valid feature for an admin to want. Consequently, we may want to 
+      enable this Input and the corresponding server action functionality
+      later once there's a better understanding of the Better Auth Implications.*/}
+
+      <Input
+        labelProps={{
+          children: 'Email',
+          labelRequired: true
+        }}
+
+        inputProps={{
+          autoComplete: 'off',
+          disabled: true,
+          name: 'email',
+          onChange: (e) => setEmail(e.target.value),
+          placeholder: 'Email...',
+          spellCheck: false,
+          type: 'email',
+          value: email
+        }}
+      />
+
       {/* Name */}
 
       <Input
@@ -221,26 +249,8 @@ export const UpdateUserForm = ({ user }: UpdateUserFormProps) => {
         }}
       />
 
-      {/* Email */}
-
-      <Input
-        labelProps={{
-          children: 'Email',
-          labelRequired: true
-        }}
-
-        inputProps={{
-          autoComplete: 'off',
-          name: 'email',
-          onChange: (e) => setEmail(e.target.value),
-          placeholder: 'Email...',
-          spellCheck: false,
-          type: 'email',
-          value: email
-        }}
-      />
-
       {/* Role */}
+
       {renderRoleSelect()}
 
       <Button className='flex w-full' loading={isPending} type='button' onClick={handleSubmit}>

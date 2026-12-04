@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ROLES } from './constants'
 
 const atLeastOneField = (data: Record<string, unknown>) => {
   return Object.values(data).some((value) => value !== undefined)
@@ -201,8 +202,8 @@ export const UpdateProductFormSchema = CreateProductFormSchema.partial().refine(
 export const AdminUpdateUserSchema = z
   .object({
     name: z.string().min(3, 'Name must be at leaast 3 characters').optional(),
-    email: z.string().min(3, 'Email must be at least 3 characters').optional(),
-    role: z.enum(['USER', 'ADMIN'], { error: "Role must be either 'USER' or 'ADMIN'" }).optional()
+    role: z.enum(ROLES, { error: "Role must be either 'USER' or 'ADMIN'" }).optional()
+    // email: z.string().min(3, 'Email must be at least 3 characters').optional()
   })
   .refine(atLeastOneField, AT_LEAST_ONE_FIELD_ERROR)
 

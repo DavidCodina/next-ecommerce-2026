@@ -39,6 +39,14 @@ export const IMAGE_NOT_AVAILABLE = '/images/image-not-available.png'
 /* ======================
   
 ====================== */
+// The `as const` is important for when ROLES is used in Zod schemas
+// like AdminUpdateUserSchema. Without it, Zod infers string[].
+
+export const ROLES = ['USER', 'ADMIN'] as const
+
+/* ======================
+  
+====================== */
 
 // ! export const DEFAULT_PAYMENT_METHOD = process.env.DEFAULT_PAYMENT_METHOD || 'PayPal'
 
