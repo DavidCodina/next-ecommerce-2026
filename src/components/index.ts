@@ -73,5 +73,7 @@ export * from './Code'
 export * from './Snippet'
 export * from './ImageWithFallback'
 export * from './ClickCounter'
+export * from './Drawer'
+
 export * from './RevalidateTagButton'
 export * from './UpdateTagButton'

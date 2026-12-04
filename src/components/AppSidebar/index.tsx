@@ -12,7 +12,8 @@ import {
   UserCog,
   LogIn,
   LogOut,
-  ClipboardList
+  ClipboardList,
+  Search
   // Info,
   // FlaskConical
   // Calendar,
@@ -160,6 +161,15 @@ export const AppSidebar = () => {
                 <Link href='/' data-href='/' className='text-inherit'>
                   <Home />
                   <span>Home</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip='Search'>
+                <Link href='/search' data-href='/search' className='text-inherit'>
+                  <Search />
+                  <span>Search</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

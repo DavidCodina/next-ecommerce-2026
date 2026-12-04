@@ -5,6 +5,7 @@ import { getLatestProducts } from './getLatestProducts'
 import { getFeaturedProducts } from './getFeaturedProducts'
 import { ProductCarousel } from '@/components/product/ProductCarousel'
 import { Page, PageContainer } from '@/components'
+
 // import sampleData from '@/lib/db/sample-data'
 
 /* ========================================================================

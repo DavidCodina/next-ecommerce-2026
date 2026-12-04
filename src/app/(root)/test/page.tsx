@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 import { Page, PageContainer, Title } from '@/components'
-// import { UploadImageDemo } from '@/actions/uploadthing.actions/uploadImage/demo'
 
 export const metadata: Metadata = {
   title: 'Test',
@@ -31,8 +30,6 @@ const PageTest = async () => {
         >
           Test Page
         </Title>
-
-        {/* <UploadImageDemo /> */}
       </PageContainer>
     </Page>
   )

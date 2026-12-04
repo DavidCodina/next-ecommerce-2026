@@ -43,6 +43,7 @@ export const publicRoutes = [
   '/',
   '/about',
   '/cart',
+  '/search',
   '/test',
   '/forbidden',
   '/nonexistent', // Just for testing the not-found.tsx while not logged in.

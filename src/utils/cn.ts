@@ -20,12 +20,15 @@ import type { ClassValue } from 'clsx'
 //
 // ⚠️ Note: There's actually a more modern version of this. See here:
 //   - https://github.com/shadcn-ui/cn
+//   - https://www.npmjs.com/package/cn
 //   - OrcDev: https://www.youtube.com/watch?v=0m9DjtsfLyE
 //
 // It boasts being 30x faster. Most of the logic for this NEW cn is found here:
 //   - https://github.com/shadcn-ui/cn/blob/main/packages/cn/src/engine.ts
 //
 // export  { cn } from 'cn'
+//
+// When you install a new component from ShadCN, it now installs this for you.
 //
 ///////////////////////////////////////////////////////////////////////////
 

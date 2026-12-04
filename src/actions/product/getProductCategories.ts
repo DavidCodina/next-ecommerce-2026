@@ -1,3 +1,5 @@
+'use server'
+
 import { prisma } from '@/lib/db/prisma'
 import { codes, serializeData } from '@/utils'
 
@@ -5,7 +7,7 @@ import { codes, serializeData } from '@/utils'
 
 ======================================================================== */
 
-export async function getAllCategories() {
+export const getProductCategories = async () => {
   try {
     const data = await prisma.product.groupBy({
       by: ['category'],
