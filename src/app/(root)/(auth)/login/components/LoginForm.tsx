@@ -228,17 +228,16 @@ const LoginForm = () => {
   ====================== */
 
   const renderOAuth = () => {
+    const isDev = process.env.NODE_ENV === 'development'
     // ⚠️ OAuth has been disabled for production to avoid having to
     // change the callback URLs or add additional callback URLs.
-    if (process.env.NODE_ENV !== 'development') {
-      return null
-    }
 
     return (
-      <div className='flex justify-center gap-6 px-4 py-2' style={{ boxShadow: '0px 1px 3px rgba(0,0,0,0.25)' }}>
+      <div className={`flex flex-wrap justify-center gap-x-6 border-b px-4 py-2 ${!isDev && 'grayscale'}`}>
         <button
           className='cursor-pointer transition-transform hover:scale-125'
           onClick={() => {
+            if (!isDev) return
             handleOAuthLogin('google')
           }}
           type='button'
@@ -249,6 +248,7 @@ const LoginForm = () => {
         <button
           className='cursor-pointer transition-transform hover:scale-125'
           onClick={() => {
+            if (!isDev) return
             handleOAuthLogin('github')
           }}
           type='button'
@@ -259,12 +259,17 @@ const LoginForm = () => {
         <button
           className='cursor-pointer transition-transform hover:scale-125'
           onClick={() => {
+            if (!isDev) return
             handleOAuthLogin('linkedin')
           }}
           type='button'
         >
           <LinkedIn className='size-6' />
         </button>
+
+        {!isDev && (
+          <div className='text-muted-foreground mt-2 w-full text-center text-xs'>(OAuth Disabled For Production)</div>
+        )}
       </div>
     )
   }
