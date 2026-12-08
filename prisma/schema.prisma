@@ -1,0 +1,482 @@
+generator client {
+  provider = "prisma-client"
+
+  // ⚠️ Exclude the generated directory from version control in .gitignore: /src/generated/prisma
+  // https://www.prisma.io/docs/orm/prisma-schema/overview/generators#3-exclude-the-generated-directory-from-version-control
+  output        = "../src/generated/prisma"
+  // Update your schema.prisma to explicitly include Vercel's platform: "rhel-openssl-3.0.x"
+  // This normally isn't an issue, until you try to deploy manually from GitHub Actions.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+// https://neon.com/docs/guides/prisma
+datasource db {
+  provider = "postgresql"
+}
+
+///////////////////////////////////////////////////////////////////////////
+//
+//
+//
+///////////////////////////////////////////////////////////////////////////
+
+model Product {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  slug        String   @unique(map: "product_slug_index")
+  category    String
+  images      String[]
+  brand       String
+  description String
+  stock       Int
+
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // ⚠️ Brad is using the Prisma Decimal type for price and rating.
+  // This converts to the numeric data type in Postgres. More importantly, 
+  // it converts to type string in javascript after manual serialization.
+  //
+  // This approach of using what is essentially a string rather than a number 
+  // feels extremely unintuitive to me. However, the goal is ultimately to avoid
+  // floating point errors while also maintaining a formatted version of the price.
+  //
+  // Using the Prisma Decimal type will not throw an error if the value is not limited
+  // to two decimal places. Apparently, PostgreSQL will automatically round the value 
+  // to match the specified scale, based on its internal rounding rules (typically round-half-up).
+  // Ultimately, the server logic should manually control what gets input into the database prior
+  // to insertion. See PriceSchema
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  // Note: PostgreSQL will automatically round the value to match the specified scale,
+  // based on its internal rounding rules (typically round-half-up).
+  // If using Postgres, you can also use the @db.Money type.
+
+  // @db.Decimal(11, 2) means 11 total digits with 2 after the decimal point, leaving 9 for the integer part. 
+  // The largest value is 999,999,999.99: 999 million, 999 thousand, 999 and 99 cents.
+  price Decimal @default(0) @db.Decimal(11, 2)
+
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // 3 is the precision — the total number of significant digits
+  // 2 is the scale — the number of digits after the decimal point
+  // So the maximum value is actually 9.99, because:
+  //
+  //   - 2 digits are reserved for after the decimal point
+  //   - That leaves 1 digit before the decimal point
+  //   - The highest single digit is 9
+  //
+  // This makes it a common choice for a 0–5 star rating (e.g. 4.75) but not a 0–10 scale, since 10.00 
+  // would require 4 total digits. For a 0–10 rating you'd want @db.Decimal(4, 2).
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  rating     Decimal     @default(0) @db.Decimal(3, 2)
+  numReviews Int         @default(0)
+  isFeatured Boolean     @default(false)
+  banner     String?
+  createdAt  DateTime    @default(now())
+  // reviews      Review[]
+  orderItems OrderItem[]
+  reviews    Review[]
+
+  @@map("products")
+}
+
+// Created in section 5.2 at 7:15.
+// ⚠️ Note: Storing carts in the database necessitates having a strategy 
+// for abandoned carts. Thus far, this hasn't been addressed.
+model Cart {
+  id            String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionCartId String
+
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // Note: By default a cart query will infer the items value as  items: Prisma.JsonValue[].
+  // See removeItemsFromCart.ts where we do: 
+  //
+  //    const existingItem = cart.items.find((x) => {
+  //      return x.productId === productId
+  //    })
+  //
+  // Obviously, that's not what we want. Unfortunately, there's no way to tell the model 
+  // what the actual shape of items is here. Where we actually do this is within the $extends() 
+  // in src/db/prisma.ts. In this case, we're not actually transforming the items. Instead, we're
+  // returning them as is, but typecasting them to CartItem[]. 
+  //
+  //   items: {
+  //     compute(cart) { return cart.items as CartItem[] }
+  //   }
+  //
+  // The only danger here is if cart is not actually of type CartItem[] :
+  //
+  //   await prisma.cart.update({
+  //     where: { id: cart.id },
+  //     data: {
+  //       items: [{ message: "I'm not a CartItem" }]
+  //     }
+  //   })
+  //
+  // This will still work because the value passed in is still accepatable 
+  // by Prisma standards (i.e., InputJsonValue[], etc). In order to protect 
+  // against this, we may want to use some kind of Prisma validation.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  items         Json[]   @default([]) @db.Json
+  itemsPrice    Decimal  @db.Decimal(11, 2)
+  shippingPrice Decimal  @db.Decimal(11, 2)
+  taxPrice      Decimal  @db.Decimal(11, 2)
+  totalPrice    Decimal  @db.Decimal(11, 2)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  // Initially, the cart may not have a user. This allows the end user to begin adding to a 
+  // cart without having logged in or registered yet. 
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("carts")
+}
+
+///////////////////////////////////////////////////////////////////////////
+//
+// The Prisma enum maps to the Postgres ENUM type.
+// CREATE TYPE "Role" AS ENUM ('USER', 'ADMIN');
+// Ultimately, when a query result is returned, the value is of type string (i.e., 'USER', 'ADMIN').
+// However, the inferred type is still $Enums.Role. In order to correct the type inference, I did 
+// this in src/db/prisma.ts:
+// 
+//   user: {
+//     role: {
+//       compute(user) {
+//         return user.role.toString()
+//       }
+//     }
+//   },
+//
+///////////////////////////////////////////////////////////////////////////
+
+enum Role {
+  USER
+  ADMIN
+}
+
+///////////////////////////////////////////////////////////////////////////
+//
+// All of this gets generated by automatically by using the Better Auth CLI.
+// https://www.better-auth.com/docs/concepts/cli
+//
+//   npx @better-auth/cli@latest generate    
+//
+///////////////////////////////////////////////////////////////////////////
+
+model User {
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // In Brad's mini-project, Full App Build ( https://www.youtube.com/watch?v=I6DCo5RwHBE&t=17s )
+  // he uses: String @id @default(uuid())
+  // This uses Prisma's built-in uuid() function to generate UUIDs
+  // The UUID is generated by Prisma client at query time
+  // Conversely, gen_random_uuid() is a function native to PostgreSQL.
+  // In the latter case, the UUID is generated by the database itself during insertion.
+  // The @db.Uuid directive tells Prisma to use PostgreSQL's native UUID type instead of VARCHAR.
+  // The database engine handles the UUID generation.
+  // The second approach (dbgenerated + @db.Uuid) is generally considered better for PostgreSQL for several reasons:
+  //
+  //   1. Type safety: Using the native UUID type in PostgreSQL (@db.Uuid) is more type-safe 
+  //      and storage-efficient than storing UUIDs as strings.
+  //
+  //   2. Performance: Database-generated UUIDs can be more efficient since the database handles generation 
+  //      without additional network round-trips.
+  //  
+  //   3. Consistency: Using PostgreSQL's native UUID functions ensures the values are 
+  //      generated consistently by the database engine.
+  //
+  //   4. Indexing: PostgreSQL can more efficiently index its native UUID type compared to string representations.
+  //
+  //   5. Constraints: The database will enforce proper UUID formatting at the database level.
+  //
+  // Note: cuid() may be a more collision-resistant option than uuid().
+  // There also appears to be a ulid() that I've seen used in some official Prisma tutorials.
+  //
+  // Prisma docs show example of using gen_random_uuid() here:
+  //
+  //   https://www.prisma.io/docs/orm/prisma-schema/data-model/unsupported-database-features#native-database-functions
+  // 
+  // https://www.prisma.io/docs/orm/prisma-schema/data-model/models#using-functions
+  // Support for autoincrement(), now(), and dbgenerated(...) differ between databases.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  // ⚠️ Gotcha: We need to use @default(cuid()) this in order to appease the seed.ts file.
+  // Alternatively, the seed.ts file can manually pass ids itself.
+  // Better Auth generates IDs on the application side, before the record ever reaches Prisma. It doesn't rely on Prisma's @default() at all.
+  // By default, Better Auth uses its own internal ID generator, which produces a random string (similar to nanoid). It is not a cuid specifically.
+  // The @default(cuid()) will only ever fire if something (like your seed) inserts a user without providing an ID, which is exactly the scenario you're fixing.
+  id String @id @default(cuid())
+
+  //# Eventually switch to firstName and lastName
+  name String
+
+  email String
+
+  emailVerified Boolean @default(false)
+
+  image String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // The password is not stored on the User model. Instead, it lives on the Account model.
+  // ❌ password String?
+  sessions Session[]
+  accounts Account[]
+
+  //^ Additional Fields Below.......................
+  //^ role has been added in auth.ts to user.additionalFields.
+  //^ However, we still need to add everything else.
+
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // Added role property. However, I think BETTER-AUTH will still be
+  // unaware of it. To inform BETTER-AUTH, do this in lib/auth.ts:
+  //
+  //   user: {
+  //     additionalFields: {
+  //       role: { type: 'string', input: false }
+  //     }
+  //   }
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  role Role @default(USER)
+
+  // Working with JSON Fields in Prisma ORM: https://www.youtube.com/watch?v=gcpcxMxJ1AQ
+  // At the 5 minute mark he shows how to use the generic path property to search for a key
+  // with a specific value.
+  // In Postgres, Json maps to jsonb by default, but why not just  use that?
+  // type JsonValue = string | number | boolean | JsonObject | JsonArray | null
+  address       Json?    @db.Json // @db.Json may be redundant when using Postgres.
+  paymentMethod String?
+  cart          Cart[]
+  // Order         Order[]
+  // Review        Review[]
+  orders        Order[]
+  reviews       Review[]
+
+  @@unique([email])
+  @@map("users")
+}
+
+///////////////////////////////////////////////////////////////////////////
+//
+// ⚠️ Since you're using a JWT strategy, you don't necessarily need the Session model.
+// With JWT, authentication tokens are stored client-side (like in localStorage or cookies) 
+// rather than in a database. The token itself contains everything needed for authentication, 
+// so the server doesn’t need to track active sessions.
+//
+///////////////////////////////////////////////////////////////////////////
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+///////////////////////////////////////////////////////////////////////////
+//
+// https://www.youtube.com/watch?v=1MTyCvS05V4
+// ⚠️ At 1:53:45 Coding with Antonio discusses omitting this.
+// He says that we will later implement our own.
+// He says it's kind of misleading and not actually intended for
+// the credentials provider. Instead, it's actually intended to be
+// used with the email provider (i.e., magic link). Hence the `token` part.
+// Magic links work by sending a temporary token via email, allowing the 
+// user to sign in without a password. The VerificationToken model stores 
+// that token and expiration timestamp for this passwordless login flow.
+//
+///////////////////////////////////////////////////////////////////////////
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification") // # Should be verifications
+}
+
+model Order {
+  id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String
+  shippingAddress Json   @db.Json
+
+  paymentMethod String
+
+  // type PaymentResult = { id: string; status: string; emailAddress: string; pricePaid: string; }
+  paymentResult Json? @db.Json
+
+  itemsPrice    Decimal @db.Decimal(11, 2)
+  shippingPrice Decimal @db.Decimal(11, 2)
+  taxPrice      Decimal @db.Decimal(11, 2)
+  totalPrice    Decimal @db.Decimal(11, 2)
+
+  isPaid Boolean   @default(false)
+  paidAt DateTime?
+
+  isDelivered Boolean   @default(false)
+  deliveredAt DateTime?
+
+  createdAt  DateTime    @default(now())
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // Note: there are no orderItems in the actual order record itself.
+  // This is the normal/textbook pattern, and it’s what you'd find in nearly every eCommerce system.
+  //
+  //   {
+  //     createdAt: "2026-11-16T19:30:25.230Z",
+  //     deliveredAt: null,
+  //     id:  "c02122a7-3bac-4f08-84ad-083840b30038",
+  //     isDelivered: false,
+  //     isPaid: false,
+  //     itemsPrice: "145.89",
+  //     paidAt: null,
+  //     paymentMethod: "PayPal",
+  //     paymentResult: null,
+  //     shippingAddress: {fullName: 'David Codina', streetAddress: '123 Main ST', city: 'Georgetown', postalCode: '80444', country: 'USA'},
+  //     shippingPrice: "0",
+  //     taxPrice: "21.88",
+  //     totalPrice: "167.77",
+  //     userId : "sDpfXUv00RJ2t7QfBQfBfnliSkyDz1D9"
+  //   }
+  //
+  // Instead, order items live in their own table.
+  //
+  /////////////////////////
+  //
+  // Why order items live in their own table
+  //
+  //   An order has a one-to-many relationship with its items: one order, many line items. 
+  //   Relational databases model that with a child table that points back to the parent (order_items.orderId → orders.id). 
+  //   The alternative would be stuffing items into the orders table, which means either a JSON column or a fixed set of columns like item1, item2, and so on. 
+  //   Both are worse:
+  //
+  //     - Querying: with a separate table you can easily ask “how many units of product X did we sell this month?” 
+  //       or “which orders contain product Y?” With JSON blobs those queries are slow and awkward.
+  //
+  //     - Integrity: foreign keys guarantee every line item points to a real order and a real product.
+  //
+  //     - Flexibility: an order can have 1 item or 200 without any schema changes.
+  //
+  // Note that shippingAddress and paymentResult are JSON columns in the schema. That’s fine because 
+  // they're opaque snapshots you rarely query into. Line items are different since you’ll want to report on them.
+  //
+  /////////////////////////
+  //
+  // How To Get Order With Items:
+  //
+  //   const getOrderWithItems = async () => {
+  //     try {
+  //       const order = await prisma.order.findFirst({
+  //         where: { id: 'c02122a7-3bac-4f08-84ad-083840b30038' },
+  //         include: { orderitems: true }
+  //       })
+  //
+  //       return serializeData(order)
+  //     } catch {
+  //       return null
+  //     }
+  //   }
+  //
+  /////////////////////////
+  //
+  // Regarding order and order_items retention:
+  //
+  //   In practice, one should keep all orders and order_items records indefinitely (i.e., essentially forever or at least for
+  //   the legally required retention period). Orders are financial records, and you need them for returns, refunds, warranty claims, 
+  //   chargebacks, tax audits, customer support, and analytics. Tax records are commonly kept for several years, sometimes up to ten, 
+  //   so check what applies to you.
+  //
+  // Keeping them doesn’t mean they’re slow
+  //
+  //   Postgres handles tens or hundreds of millions of rows in orders and order_items without trouble as long as you index the columns 
+  //   you query by (userId, createdAt, orderId). Most stores never need to do more than that.
+  //
+  // At very large scale, companies typically:
+  //
+  //   - Partition the tables by date (for example, by month or year), so queries on recent orders only touch recent partitions.
+  //
+  //   - Archive old orders to cheaper cold storage or a data warehouse after some number of years, keeping them retrievable 
+  //     but out of the hot database.
+  //  
+  ///////////////////////////////////////////////////////////////////////////
+  orderItems OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId   String  @db.Uuid
+  productId String  @db.Uuid
+  qty       Int
+  price     Decimal @db.Decimal(11, 2)
+  name      String
+  slug      String
+  image     String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([orderId, productId], map: "orderItems_orderId_productId_pk")
+  @@map("order_items")
+}
+
+model Review {
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String
+  productId          String  @db.Uuid
+  rating             Int
+  title              String
+  description        String
+  isVerifiedPurchase Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
