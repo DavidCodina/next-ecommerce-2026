@@ -224,6 +224,52 @@ const LoginForm = () => {
   }
 
   /* ======================
+        renderOAuth()
+  ====================== */
+
+  const renderOAuth = () => {
+    // ⚠️ OAuth has been disabled for production to avoid having to
+    // change the callback URLs or add additional callback URLs.
+    if (process.env.NODE_ENV !== 'development') {
+      return null
+    }
+
+    return (
+      <div className='flex justify-center gap-6 px-4 py-2' style={{ boxShadow: '0px 1px 3px rgba(0,0,0,0.25)' }}>
+        <button
+          className='cursor-pointer transition-transform hover:scale-125'
+          onClick={() => {
+            handleOAuthLogin('google')
+          }}
+          type='button'
+        >
+          <Google className='size-6' />
+        </button>
+
+        <button
+          className='cursor-pointer transition-transform hover:scale-125'
+          onClick={() => {
+            handleOAuthLogin('github')
+          }}
+          type='button'
+        >
+          <GitHub className='size-6' />
+        </button>
+
+        <button
+          className='cursor-pointer transition-transform hover:scale-125'
+          onClick={() => {
+            handleOAuthLogin('linkedin')
+          }}
+          type='button'
+        >
+          <LinkedIn className='size-6' />
+        </button>
+      </div>
+    )
+  }
+
+  /* ======================
           return
   ====================== */
 
@@ -236,37 +282,7 @@ const LoginForm = () => {
         className='bg-card mx-auto mb-2 max-w-lg overflow-hidden rounded-lg border shadow'
         noValidate
       >
-        <div className='flex justify-center gap-6 px-4 py-2' style={{ boxShadow: '0px 1px 3px rgba(0,0,0,0.25)' }}>
-          <button
-            className='cursor-pointer transition-transform hover:scale-125'
-            onClick={() => {
-              handleOAuthLogin('google')
-            }}
-            type='button'
-          >
-            <Google className='size-6' />
-          </button>
-
-          <button
-            className='cursor-pointer transition-transform hover:scale-125'
-            onClick={() => {
-              handleOAuthLogin('github')
-            }}
-            type='button'
-          >
-            <GitHub className='size-6' />
-          </button>
-
-          <button
-            className='cursor-pointer transition-transform hover:scale-125'
-            onClick={() => {
-              handleOAuthLogin('linkedin')
-            }}
-            type='button'
-          >
-            <LinkedIn className='size-6' />
-          </button>
-        </div>
+        {renderOAuth()}
 
         <div className='space-y-4 p-4'>
           <Input

@@ -195,7 +195,9 @@ export const auth = betterAuth({
 
     // If you try to log in with an unverified email, you'll get an "Email not verified" error.
     // {message: 'Email not verified', code: 'EMAIL_NOT_VERIFIED', status: 403, statusText: 'FORBIDDEN'}
-    requireEmailVerification: true,
+    // ^ This has been commented out for not in order to allow users on the live site to actually log in.
+    // ^ However, it's also possible that we can now use the live domain in conjunction with Resend.
+    // ^ requireEmailVerification: true,
     sendResetPassword: async (parameter, _request) => {
       const { user, url /*, token */ } = parameter
       await sendResetPasswordEmail({
