@@ -88,12 +88,6 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
     }
   }
 
-  console.log({
-    isPaid,
-    paymentMethod,
-    stripeClientSecret
-  })
-
   /* ======================
           return
   ====================== */

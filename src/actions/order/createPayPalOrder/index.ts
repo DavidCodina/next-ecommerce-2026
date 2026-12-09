@@ -1,21 +1,35 @@
 'use server'
-// import { z } from 'zod'
 
 import { prisma } from '@/lib/db/prisma'
-import {
-  codes
-  // serializeData
-} from '@/utils'
+import { codes } from '@/utils'
 
 import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
 
-// # Add types here...
-
 /* ========================================================================
 
 ======================================================================== */
-// Used in  src/app/(root)/order/[id]/OrderDetailsTable.tsx
+///////////////////////////////////////////////////////////////////////////
+//
+// Used in src/app/(root)/order/[id]/OrderDetailsTable.tsx
+//
+// This is a Server Action, so orderId is untrusted client input. Security
+// comes from:
+//
+//   1. Authentication + ownership: only the order's owner can start a
+//      payment for it. (This matches approvePayPalOrder.)
+//
+//   2. The amount sent to PayPal is built from order.totalPrice loaded from
+//      OUR database. Nothing about the price comes from the client.
+//
+//   3. The PayPal order id is saved in order.paymentResult.id. This is what
+//      approvePayPalOrder checks BEFORE capturing, so only the PayPal order
+//      created here can ever be captured for this order.
+//
+//   4. A paid order is never touched. Overwriting paymentResult on a paid
+//      order would destroy the real payment record.
+//
+///////////////////////////////////////////////////////////////////////////
 
 export async function createPayPalOrder(orderId: string) {
   try {
@@ -41,43 +55,114 @@ export async function createPayPalOrder(orderId: string) {
       return {
         code: codes.NOT_FOUND,
         data: null,
-        message: 'fail',
+        message: 'Order not found.',
         success: false
       }
     }
 
+    /* ======================
+         Authorization
+    ====================== */
+    // Owner  ONLY. Admins don't pay on behalf of customers (they use the
+    // MarkAsPaid button for COD), and approvePayPalOrder is owner-only too,
+    // so letting an admin create the PayPal order would just lead to a
+    // dead end at approval time.
+
     const userId = session.user.id
-    const isAdmin = session.user.role === 'ADMIN'
+
     const isOwner = userId === order.userId
 
     // Alternatively, to be more opaque you could send back codes.NOT_FOUND.
-    if (!isAdmin && !isOwner) {
+    if (!isOwner) {
       return {
         code: codes.FORBIDDEN,
         data: null,
-        message: 'fail',
+        message: 'You are not authorized to pay for this order.',
         success: false
       }
     }
 
-    // Create PayPal order
+    /* ======================
+         Order state
+    ====================== */
+    // A paid order's paymentResult holds the real payment record. Creating a
+    // new PayPal order would overwrite it, so refuse.
+
+    if (order.isPaid) {
+      return {
+        code: codes.CONFLICT,
+        data: null,
+        message: 'The order has already been paid.',
+        success: false
+      }
+    }
+
+    if (order.paymentMethod !== 'PayPal') {
+      return {
+        code: codes.BAD_REQUEST,
+        data: null,
+        message: 'This order is not set up to be paid with PayPal.',
+        success: false
+      }
+    }
+
+    /* ======================
+      Create PayPal order
+    ====================== */
+    // The amount comes from the order in the database, never from the client.
+
     const paypalOrder = await paypal.createOrder(Number(order.totalPrice))
 
-    // Update order with paypalOrder.id
-    const _updatedOrder = await prisma.order.update({
-      where: { id: orderId },
+    /* ======================
+    Save the PayPal order id
+    ====================== */
+    ///////////////////////////////////////////////////////////////////////////
+    //
+    // approvePayPalOrder compares data.orderID to this id before capturing.
+    //
+    // updateMany with `isPaid: false` is the same compare-and-set used in
+    // updateOrderToPaid. If the order got paid between the check above and
+    // now, nothing is overwritten.
+    //
+    // Each call replaces the previous PayPal order id, so only the most
+    // recently created PayPal order can be captured. That's intentional:
+    // clicking the button twice, or using two tabs, can't leave multiple
+    // capturable PayPal orders for one order.
+    //
+    // status 'CREATED' is PayPal's own term for an order that exists but
+    // isn't approved or captured yet. isPaid (not this field) is what says
+    // whether the order has actually been paid.
+    //
+    ///////////////////////////////////////////////////////////////////////////
+
+    // # Why order.updateMany?
+    const { count } = await prisma.order.updateMany({
+      where: { id: orderId, isPaid: false },
       data: {
         paymentResult: {
           id: paypalOrder.id,
           emailAddress: '',
-          // At this point we leave empty because it's not completed yet.
-          // However, this is kind of confusing to me. It may make more sense
-          // to have a status of unpaid.
-          status: '',
-          pricePaid: 0 // At this point it's not payed for yet.
+          // PayPal later marks this as "COMPLETED" through the logic in the
+          // approvePayPalOrder() server action - status: captureData.status.
+          // Similarly, the Stripe webhook API endpoint explicitly sets status: 'COMPLETED'.
+          //
+          // In the original implementation status here was set here only as status: ''.
+          // However, it makes more sense to do status: 'CREATED',
+          status: 'CREATED',
+          // At this point it's not payed for yet.
+          pricePaid: '0.00'
         }
       }
     })
+
+    if (count === 0) {
+      return {
+        code: codes.CONFLICT,
+        data: null,
+        message: 'The order has already been paid.',
+        success: false
+      }
+    }
 
     return {
       code: codes.CREATED,
@@ -85,7 +170,8 @@ export async function createPayPalOrder(orderId: string) {
       message: 'PayPal order created.',
       success: true
     }
-  } catch {
+  } catch (err) {
+    console.error('createPayPalOrder failed:', err)
     return {
       code: codes.INTERNAL_SERVER_ERROR,
       data: null,

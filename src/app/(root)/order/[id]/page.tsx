@@ -55,6 +55,39 @@ const OrderDetailsPage = async (props: {
     // Init stripe instance
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string)
 
+    ///////////////////////////////////////////////////////////////////////////
+    //
+    // # Todo: store the PaymentIntent id on the order
+    //
+    //  This is actually problematic!
+    //
+    // A new PaymentIntent is created on every render
+    // Every page load, refresh, or revalidation creates another PaymentIntent for the same order.
+    // Besides piling up abandoned intents in your Stripe dashboard, there's a real money problem.
+    // If someone opens the order in two tabs and pays in both, two charges succeed. The first marks
+    // the order paid. The second hits CONFLICT in your action, the route returns 200, and the customer
+    // is charged twice with nothing in your system to flag it.
+    //
+    // The fix is to store the PaymentIntent id on the order (e.g. a paymentIntentId column) and reuse it:
+    //
+    // let paymentIntent: Stripe.PaymentIntent
+    //
+    // if (order.paymentIntentId) {
+    //   paymentIntent = await stripe.paymentIntents.retrieve(order.paymentIntentId)
+    // } else {
+    //   paymentIntent = await stripe.paymentIntents.create({
+    //     amount: Math.round(Number(order.totalPrice) * 100),
+    //     currency: 'usd',
+    //     metadata: { orderId: order.id }
+    //   })
+    //   await prisma.order.update({
+    //     where: { id: order.id },
+    //     data: { paymentIntentId: paymentIntent.id }
+    //   })
+    // }
+    //
+    ///////////////////////////////////////////////////////////////////////////
+
     // Create payment intent:
     // https://docs.stripe.com/api/payment_intents
     const paymentIntent = await stripe.paymentIntents.create({

@@ -1,0 +1,151 @@
+import { NextRequest, NextResponse } from 'next/server'
+import Stripe from 'stripe'
+
+import { updateOrderToPaid } from '@/server-functions'
+import { codes } from '@/utils'
+
+/* ========================================================================
+
+======================================================================== */
+// This route is intentionally public (Stripe can't log in), but that is not
+// a security hole. Anyone can POST to it, yet nothing happens unless the
+// request carries a valid signature that only Stripe (and you) can produce.
+
+export async function POST(req: NextRequest) {
+  /* ======================
+    Config Sanity Check
+  ====================== */
+  // If the secret is missing we fail closed with a 500. The old
+  // `as string` cast would have silently passed `undefined` along.
+  // A missing secret must never turn into "skip verification".
+
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
+
+  if (!webhookSecret) {
+    console.error('STRIPE_WEBHOOK_SECRET is not set.')
+    return NextResponse.json({ message: 'Webhook is not configured.' }, { status: 500 })
+  }
+
+  /* ======================
+      Signature header
+  ====================== */
+  // No signature header = not from Stripe. Reject immediately.
+
+  const signature = req.headers.get('stripe-signature')
+
+  if (!signature) {
+    return NextResponse.json({ message: 'Missing stripe-signature header.' }, { status: 400 })
+  }
+
+  /* ======================
+      Verify Event
+  ====================== */
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // THIS is the security boundary. constructEvent() computes an HMAC of the
+  // RAW request body using your webhook secret and compares it to the
+  // signature header. An attacker can't forge a valid signature without the
+  // secret, so they can't fake a "charge.succeeded" event, and they can't
+  // tamper with the payload (amount, orderId, etc.) without invalidating it.
+  //
+  // - We must use req.text() (the raw body). Parsing JSON first and
+  //   re-serializing would change the bytes and break verification.
+  // - constructEvent() also rejects events whose timestamp is outside
+  //   Stripe's tolerance window (5 min by default), which blocks replays
+  //   of old captured requests.
+  // - It throws on failure, so we catch it and return a clean 400.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  let event: Stripe.Event
+
+  try {
+    event = Stripe.webhooks.constructEvent(
+      await req.text(), // payload
+      signature, // header - proves the event came from Stripe and wasn't tampered with.
+      webhookSecret // secret
+    )
+  } catch {
+    return NextResponse.json({ message: 'Invalid signature' }, { status: 400 })
+  }
+
+  /* ======================
+      Event filtering
+  ====================== */
+  // Anything past this point is a genuine, untampered Stripe event.
+  // We only act on the one event type we care about. Everything else gets
+  // a 200 so Stripe doesn't keep retrying events we intentionally ignore.
+
+  if (event.type !== 'charge.succeeded') {
+    return NextResponse.json({
+      message: 'Event ignored (not charge.succeeded).'
+    })
+  }
+
+  const charge = event.data.object
+
+  /* ======================
+      Extract order info
+  ====================== */
+  // The orderId comes from charge.metadata. This is trustworthy ONLY
+  // because the event is signed AND because you set the metadata
+  // server-side when creating the PaymentIntent. Never let the client
+  // supply it. Even so, we don't take the metadata on faith: the action
+  // below re-checks the amount and currency against what's in your database.
+
+  const orderId = charge.metadata?.orderId
+
+  if (!orderId) {
+    // Not one of our orders (or misconfigured). Retrying can't fix this,
+    // so acknowledge with 200 and log it.
+    console.error(`charge.succeeded without orderId metadata: ${charge.id}`)
+    return NextResponse.json({ message: 'No orderId in metadata.' })
+  }
+
+  /* ======================
+      Mark order as paid
+  ====================== */
+  // We pass the amount and currency Stripe actually collected. The action
+  // compares them against the order total inside a DB transaction, so a
+  // cheap payment can't be used to mark an expensive order as paid, even
+  // if the metadata were somehow pointed at the wrong order.
+
+  const result = await updateOrderToPaid({
+    orderId,
+    amountReceivedInCents: charge.amount,
+    currency: charge.currency,
+    paymentResult: {
+      id: charge.id,
+      status: 'COMPLETED',
+      emailAddress: charge.billing_details.email ?? '',
+      // No need for Math.round() here.
+      pricePaid: (charge.amount / 100).toFixed(2)
+    }
+  })
+
+  /* ======================
+  Response (Back to Stripe)
+  ====================== */
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // The status code tells Stripe whether to retry:
+  //
+  //   - Success, or already paid (duplicate delivery) -> 200, we're done.
+  //     Duplicates are safe because the action's paid-transition is atomic.
+  //   - Transient failure (DB error)                  -> 500, Stripe retries.
+  //   - Permanent failure (order missing, amount mismatch) -> 200 + log.
+  //     Retrying won't fix it, and it needs a human to look at it.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  if (result.success || result.code === codes.CONFLICT) {
+    return NextResponse.json({ message: result.message })
+  }
+
+  if (result.code === codes.INTERNAL_SERVER_ERROR) {
+    return NextResponse.json({ message: result.message }, { status: 500 })
+  }
+
+  console.error(`Webhook could not apply charge ${charge.id} to order ${orderId}: ${result.message}`)
+  return NextResponse.json({ message: result.message })
+}

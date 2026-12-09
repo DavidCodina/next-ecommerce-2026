@@ -123,6 +123,13 @@ export const CreateProductSchema = z.object({
   category: z.string().min(3, 'Category must be at least 3 characters'),
   brand: z.string().min(3, 'Brand must be at least 3 characters'),
   description: z.string().min(3, 'Description must be at least 3 characters'),
+
+  // # This might be a mistake.
+  // # For example, stock can potentially go negative in
+  // # src/app/api/webhooks/stripe/updateOrderToPaid prisma.$transaction().
+  // # That said, when we're creating a product, it's unlikely that we would
+  // # create it with negative stock. On the other hand, we should be able to
+  // # update a product to have negative stock.
   stock: NonNegativeIntegerSchema,
   ///////////////////////////////////////////////////////////////////////////
   //
@@ -183,12 +190,23 @@ export const CreateProductFormSchema = CreateProductSchema.extend({
 ====================== */
 // Used by updateProduct() server action.
 
+// # For example, stock can potentially go negative in
+// # src/app/api/webhooks/stripe/updateOrderToPaid prisma.$transaction().
+// # That said, when we're creating a product, it's unlikely that we would
+// # create it with negative stock. On the other hand, we should be able to
+// # update a product to have negative stock.
 export const UpdateProductSchema = CreateProductSchema.partial().refine(atLeastOneField, AT_LEAST_ONE_FIELD_ERROR)
 
 /* ======================
 
 ====================== */
 // Used by UpdateProductForm client component.
+
+// # For example, stock can potentially go negative in
+// # src/app/api/webhooks/stripe/updateOrderToPaid prisma.$transaction().
+// # That said, when we're creating a product, it's unlikely that we would
+// # create it with negative stock. On the other hand, we should be able to
+// # update a product to have negative stock.
 
 export const UpdateProductFormSchema = CreateProductFormSchema.partial().refine(
   atLeastOneField,
