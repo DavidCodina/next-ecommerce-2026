@@ -7,7 +7,27 @@
 // of REST endpoints like /v2/checkout/orders and /v2/checkout/orders/{id}/capture.
 //
 // That said, the official SDK ships with built-in type declarations.
-// It may be better to use the official SDK.
+// Howevever, the SDK's types won't match the raw JSON the fetches below get back.
+//
+/////////////////////////
+//
+// How To Generate Types:
+//
+// 1. Download the spec:
+//
+//   mkdir -p src/lib/paypal/spec
+//   curl -o src/lib/paypal/spec/orders-v2.yaml https://developer.paypal.com/api/orders/v2/schema.yaml
+//
+// 2. Generate Types: openapi-typescript does one thing: it turns an OpenAPI spec into TypeScript types.
+// Anything that publishes such a spec can be typed this way
+//
+//   npx openapi-typescript src/lib/paypal/spec/orders-v2.yaml -o src/lib/paypal/spec/orders-v2.d.ts
+//
+// 3. Optional: Add it as a script so you can regenerate later:
+//
+//   "scripts": {
+//     "paypal:types": "openapi-typescript src/lib/paypal/spec/orders-v2.yaml -o src/lib/paypal/spec/orders-v2.d.ts"
+//   }
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -15,11 +35,26 @@ import 'server-only'
 
 import { CustomError, codes } from '@/utils'
 import { createPayPalAccessToken, paypalApiUrl } from './utils'
-import type { PayPalOrder } from './types'
+
+import type { components } from './spec/orders-v2'
 
 /* ======================
      PayPal Types
 ====================== */
+// Note: In the Orders v2 YAML, the create endpoint's 200, 201 and 202 responses, and the capture endpoint's 200 and 201 responses
+// all point to $ref: "#/components/schemas/order". This essentially means they share the same response type:
+
+export type PAYPAL_ORDER = components['schemas']['order']
+// export type PAYPAL_CREATE_TIME = PAYPAL_ORDER['create_time']
+// export type PAYPAL_ID = PAYPAL_ORDER['id']
+// export type PAYPAL_INTENT = PAYPAL_ORDER['intent']
+// export type PAYPAL_LINKS = PAYPAL_ORDER['links']
+// export type PAYPAL_PAYER = PAYPAL_ORDER['payer']
+// export type PAYPAL_PAYMENT_SOURCE = PAYPAL_ORDER['payment_source']
+// export type PAYPAL_PROCESSING_INSTRUCTION = PAYPAL_ORDER['processing_instruction']
+// export type PAYPAL_PURCHASE_UNITS = PAYPAL_ORDER['purchase_units']
+// export type PAYPAL_STATUS = PAYPAL_ORDER['status']
+// export type PAYPAL_UPDATE_TIME = PAYPAL_ORDER['update_time']
 
 /* ========================================================================
 
@@ -82,8 +117,7 @@ export const paypal = {
 
     ///////////////////////////////////////////////////////////////////////////
     //
-    // The json will look something like this. It would be nice if we had some
-    // kind of official PayPal type here.
+    // The json will look something like this.
     //
     // {
     //   id: '3CV76450RN084984Y',
@@ -114,7 +148,7 @@ export const paypal = {
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    const json = (await res.json()) as PayPalOrder
+    const json = (await res.json()) as PAYPAL_ORDER
     return json
   },
 
@@ -154,8 +188,7 @@ export const paypal = {
 
     ///////////////////////////////////////////////////////////////////////////
     //
-    // The json will look something like this. It would be nice if we had some
-    // kind of official PayPal type here.
+    // The json will look something like this.
     //
     //   {
     //     id: '3NR29253YS715394K',
@@ -173,7 +206,7 @@ export const paypal = {
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    const json = (await res.json()) as PayPalOrder
+    const json = (await res.json()) as PAYPAL_ORDER
     return json
   }
 }

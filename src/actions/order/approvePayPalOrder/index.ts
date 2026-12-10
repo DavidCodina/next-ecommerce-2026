@@ -8,6 +8,8 @@ import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
 import { updateOrderToPaid } from '@/server-functions'
 
+import type { PaymentResult } from '@/types'
+
 /* ========================================================================
 
 ======================================================================== */
@@ -63,7 +65,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     }
 
     /* ======================
-          Load order
+          Load Order
     ====================== */
 
     const order = await prisma.order.findFirst({
@@ -107,7 +109,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     }
 
     /* ======================
-      Bind PayPal order
+      Bind PayPal Order
     ====================== */
     // This MUST happen BEFORE capturePayment(). data.orderID comes from the
     // client, so we only capture the PayPal order that createPayPalOrder
@@ -123,46 +125,8 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     }
 
     /* ======================
-      Capture the payment
+        Capture Payment
     ====================== */
-
-    ///////////////////////////////////////////////////////////////////////////
-    //
-    // Here are the shapes for captureData and capture.
-    //
-    // captureData: {
-    //   id: '3NR29253YS715394K',
-    //   status: 'COMPLETED',
-    //   payment_source: { paypal: [Object] },
-    //   purchase_units: [ [Object] ],
-    //   payer: {
-    //     name: [Object],
-    //     email_address: 'joe@example.com',
-    //     payer_id: 'Q8KL5RFQZQ5PC',
-    //     address: [Object]
-    //   },
-    //   links: [ [Object] ]
-    // }
-    //
-    // capture: {
-    //   id: '23W42216L7404010N',
-    //   status: 'COMPLETED',
-    //   amount: { currency_code: 'USD', value: '137.93' },
-    //   final_capture: true,
-    //   seller_protection: { status: 'ELIGIBLE', dispute_categories: [Array] },
-    //   seller_receivable_breakdown: {
-    //     gross_amount: [Object],
-    //     paypal_fee: [Object],
-    //     net_amount: [Object]
-    //   },
-    //   links: [ [Object], [Object], [Object] ],
-    //   create_time: '2026-12-09T20:43:33Z',
-    //   update_time: '2026-12-09T20:43:33Z'
-    // }
-    //
-    // # Ideally, it would be better if we can have some sort of typing from PayPal.
-    //
-    ///////////////////////////////////////////////////////////////////////////
 
     const captureData = await paypal.capturePayment(data.orderID)
     const capture = captureData?.purchase_units?.[0]?.payments?.captures?.[0]
@@ -185,23 +149,53 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     }
 
     /* ======================
-      Mark order as paid
+      Mark Order As Paid
     ====================== */
     // PayPal reports amounts as dollar strings (e.g. "115.00"), so we convert
     // to cents to match what updateOrderToPaid expects. If the value is
     // missing, Number(undefined) is NaN, which fails the amount check
     // safely instead of passing it.
 
+    const pricePaid = capture.amount?.value
+
+    if (typeof pricePaid !== 'string') {
+      console.warn('paypal.capturePayment() succeeded, but pricePaid was not a string.')
+    }
+
+    const paymentResult: PaymentResult = {
+      id: captureData.id,
+      status: captureData.status,
+      emailAddress: captureData.payer?.email_address ?? '',
+      ///////////////////////////////////////////////////////////////////////////
+      //
+      // Note: The PAYPAL_ORDER type was generated from the official spec:
+      // https://developer.paypal.com/api/orders/v2/schema.yaml
+      // There, the amount type is optional. However, it's highly unlikely that
+      // it would not exist on a successful response. For now we can append: || ''.
+      // However, another approach might be to error out beforehand.
+      //
+      //   if (typeof pricePaid !== 'string') {
+      //     const errorMessage = 'paypal.capturePayment() succeeded, but pricePaid was not a string.'
+      //     console.error(errorMessage)
+      //     return {
+      //       code: codes.INTERNAL_SERVER_ERROR,
+      //       data: null,
+      //       message: errorMessage,
+      //       success: false
+      //     }
+      //   }
+      //
+      // Or at the very least log the anomaly to Sentry
+      //
+      ///////////////////////////////////////////////////////////////////////////
+      pricePaid: pricePaid || ''
+    }
+
     const result = await updateOrderToPaid({
       orderId,
       amountReceivedInCents: Math.round(Number(capture.amount?.value) * 100),
       currency: String(capture.amount?.currency_code),
-      paymentResult: {
-        id: captureData.id,
-        status: captureData.status,
-        emailAddress: captureData.payer?.email_address ?? '',
-        pricePaid: capture.amount?.value
-      }
+      paymentResult: paymentResult
     })
 
     // PayPal has already taken the money at this point, and unlike Stripe

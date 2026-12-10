@@ -229,8 +229,8 @@ const LoginForm = () => {
 
   const renderOAuth = () => {
     const isDev = process.env.NODE_ENV === 'development'
-    // ⚠️ OAuth has been disabled for production to avoid having to
-    // change the callback URLs or add additional callback URLs.
+    // ^ ⚠️ OAuth has been disabled for production to avoid having to
+    // ^ change the callback URLs or add additional callback URLs.
 
     return (
       <div className={`flex flex-wrap justify-center gap-x-6 border-b px-4 py-2 ${!isDev && 'grayscale'}`}>
@@ -268,7 +268,7 @@ const LoginForm = () => {
         </button>
 
         {!isDev && (
-          <div className='text-muted-foreground mt-2 w-full text-center text-xs'>(OAuth Disabled For Production)</div>
+          <div className='text-muted-foreground mt-2 w-full text-center text-xs'>(OAuth Disabled For Live Demo)</div>
         )}
       </div>
     )

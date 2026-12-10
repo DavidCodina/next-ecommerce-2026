@@ -11,13 +11,12 @@ import { codes } from '@/utils'
 // a security hole. Anyone can POST to it, yet nothing happens unless the
 // request carries a valid signature that only Stripe (and you) can produce.
 
+// ⚠️ For production make permanent failures louder than a console.error() (i.e., Sentry).
+
 export async function POST(req: NextRequest) {
   /* ======================
     Config Sanity Check
   ====================== */
-  // If the secret is missing we fail closed with a 500. The old
-  // `as string` cast would have silently passed `undefined` along.
-  // A missing secret must never turn into "skip verification".
 
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
 
@@ -138,13 +137,34 @@ export async function POST(req: NextRequest) {
   //
   ///////////////////////////////////////////////////////////////////////////
 
+  // If there's a conflict
   if (result.success || result.code === codes.CONFLICT) {
     return NextResponse.json({ message: result.message })
   }
 
+  // Stripe retries when you return a 500. In fact it retries on any non-2xx response, not just 5xx.
+  // https://docs.stripe.com/webhooks.
+  // In live mode, Stripe attempts delivery for up to three days with exponential backoff. Events created in a sandbox are retried three times over a few hours.
   if (result.code === codes.INTERNAL_SERVER_ERROR) {
     return NextResponse.json({ message: result.message }, { status: 500 })
   }
+
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // When would this happen? Suppose updateOrderToPaid() triggered either of these:
+  //
+  //   if (!order) {  throw new CustomError({ code: codes.NOT_FOUND, message: 'Order not found.' }) }
+  //
+  //   if (amountReceivedInCents !== expectedAmountInCents || currency.toLowerCase() !== 'usd') {
+  //     throw new CustomError({
+  //       code: codes.BAD_REQUEST,
+  //       message: '...'
+  //     })
+  //   }
+  //
+  // In such cases, it makes no sense for Stripe to retry.
+  //
+  ///////////////////////////////////////////////////////////////////////////
 
   console.error(`Webhook could not apply charge ${charge.id} to order ${orderId}: ${result.message}`)
   return NextResponse.json({ message: result.message })

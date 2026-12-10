@@ -6,6 +6,8 @@ import { codes } from '@/utils'
 import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
 
+import type { PaymentResult } from '@/types'
+
 /* ========================================================================
 
 ======================================================================== */
@@ -107,7 +109,7 @@ export async function createPayPalOrder(orderId: string) {
     }
 
     /* ======================
-      Create PayPal order
+      Create PayPal Order
     ====================== */
     // The amount comes from the order in the database, never from the client.
 
@@ -135,23 +137,31 @@ export async function createPayPalOrder(orderId: string) {
     //
     ///////////////////////////////////////////////////////////////////////////
 
+    const paymentResut: PaymentResult = {
+      // Note: The PAYPAL_ORDER type was generated from the official spec:
+      // https://developer.paypal.com/api/orders/v2/schema.yaml
+      // There, the id type is optional. However, it's highly unlikely that
+      // it would not exist on a successful response. Nonetheless, we need
+      // to appease TypeScript with || ''. Other options include erroring out
+      // and/or logging to Sentry.
+      id: paypalOrder.id || '',
+      emailAddress: '',
+      // PayPal later marks this as "COMPLETED" through the logic in the
+      // approvePayPalOrder() server action - status: captureData.status.
+      // Similarly, the Stripe webhook API endpoint explicitly sets status: 'COMPLETED'.
+      //
+      // In the original implementation status here was set here only as status: ''.
+      // However, it makes more sense to do status: 'CREATED',
+      status: 'CREATED',
+      // At this point it's not payed for yet.
+      pricePaid: '0.00'
+    }
+
     // # Why order.updateMany?
     const { count } = await prisma.order.updateMany({
       where: { id: orderId, isPaid: false },
       data: {
-        paymentResult: {
-          id: paypalOrder.id,
-          emailAddress: '',
-          // PayPal later marks this as "COMPLETED" through the logic in the
-          // approvePayPalOrder() server action - status: captureData.status.
-          // Similarly, the Stripe webhook API endpoint explicitly sets status: 'COMPLETED'.
-          //
-          // In the original implementation status here was set here only as status: ''.
-          // However, it makes more sense to do status: 'CREATED',
-          status: 'CREATED',
-          // At this point it's not payed for yet.
-          pricePaid: '0.00'
-        }
+        paymentResult: paymentResut
       }
     })
 

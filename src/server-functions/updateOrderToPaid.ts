@@ -22,6 +22,17 @@ import type { PaymentResult } from '@/types'
 /* ========================================================================
 
 ======================================================================== */
+///////////////////////////////////////////////////////////////////////////
+//
+// # Task 1: Based on this version. Have AI refactor the actual admin version of updateOrderToPaid server action.
+//
+// # Task 2: Complete Stripe webhook implementation. Possibly move the API endpoint into api/public, or find out it's exaxt URL.
+//
+// # Task 3: Push to Vercel and test both PayPal and Stripe flows.
+//
+// # Task 4: See order/[id]/page.tsx - store the PaymentIntent id on the order
+//
+///////////////////////////////////////////////////////////////////////////
 
 export async function updateOrderToPaid({
   orderId,
@@ -208,26 +219,6 @@ export async function updateOrderToPaid({
     // retry.
     //
     // ⚠️ Anything unexpected becomes a 500-style failure, which makes Stripe retry later.
-
-    ///////////////////////////////////////////////////////////////////////////
-    //
-    // # Task 1: Follow up on this thread related to lib/paypal:
-    // # https://claude.ai/chat/b38c498f-b530-4b73-b50f-e8b6306baeda
-    //
-    // # Task 2: Ask AI to verify and elaborate on the above point.
-    //
-    // # Task 3: Based on this version. Have AI refactor the actual admin version of updateOrderToPaid server action.
-    //
-    // # Task 4: Complete Stripe webhook implementation. Possibly move the API endpoint into api/public, or find out it's exaxt URL.
-    //
-    // # Task 5: Push to Vercel and test both PayPal and Stripe flows.
-    //
-    // # Task 6: See order/[id]/page.tsx - store the PaymentIntent id on the order
-    //
-    // # Task 7: Disable registration form for the prod version.
-    //
-
-    ///////////////////////////////////////////////////////////////////////////
 
     if (err instanceof CustomError) {
       return {

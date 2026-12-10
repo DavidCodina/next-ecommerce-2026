@@ -1,6 +1,6 @@
 'use client'
 
-import React, { Fragment, useState, useTransition } from 'react'
+import React, { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -31,8 +31,13 @@ export const RegisterForm = () => {
 
   ====================== */
 
+  const isDev = process.env.NODE_ENV === 'development'
+
   const handleSubmit = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.preventDefault()
+
+    // ^ Registration is disabled for production, so users don't sign up on the live demo.
+    if (!isDev) return
 
     //# Add better validation here...
 
@@ -146,10 +151,14 @@ export const RegisterForm = () => {
   ====================== */
 
   return (
-    <Fragment>
+    <div
+      // ^ Registration is disabled for live demo.
+      className={`${!isDev && 'grayscale'}`}
+    >
       <form
         onSubmit={(e) => e.preventDefault()}
-        className='bg-card mx-auto mb-2 max-w-lg space-y-4 rounded-lg border p-4 shadow'
+
+        className={`bg-card mx-auto mb-2 max-w-lg space-y-4 rounded-lg border p-4 shadow`}
         noValidate
       >
         <Input
@@ -220,8 +229,17 @@ export const RegisterForm = () => {
           }}
         />
 
-        <Button className='flex w-full' loading={registrationPending} type='button' onClick={handleSubmit}>
-          Register
+        <Button
+          disabled={!isDev} // ^ Registration is disabled for live demo.
+          className='flex w-full'
+          loading={registrationPending}
+          type='button'
+          onClick={handleSubmit}
+        >
+          {
+            // ^ Registration is disabled for live demo.
+            !isDev ? 'Registration Disabled For Live Demo' : 'Register'
+          }
         </Button>
       </form>
 
@@ -231,6 +249,6 @@ export const RegisterForm = () => {
           Sign In
         </Link>
       </div>
-    </Fragment>
+    </div>
   )
 }
