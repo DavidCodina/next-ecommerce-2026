@@ -1,61 +1,50 @@
-const paypalApiUrl = process.env.PAYPAL_API_URL || 'https://api-m.sandbox.paypal.com'
+///////////////////////////////////////////////////////////////////////////
+//
+// ⚠️ There is a an offical server SDK: @paypal/paypal-server-sdk
+// https://www.npmjs.com/package/@paypal/paypal-server-sdk
+// PayPal pairs this SDK with @paypal/react-paypal-js for Next.js checkout flows.
+// @paypal/paypal-server-sdk is not strictly required when you only need a couple
+// of REST endpoints like /v2/checkout/orders and /v2/checkout/orders/{id}/capture.
+//
+// That said, the official SDK ships with built-in type declarations.
+// It may be better to use the official SDK.
+//
+///////////////////////////////////////////////////////////////////////////
+
+import 'server-only'
+
+import { CustomError, codes } from '@/utils'
+import { createPayPalAccessToken, paypalApiUrl } from './utils'
+import type { PayPalOrder } from './types'
+
+/* ======================
+     PayPal Types
+====================== */
 
 /* ========================================================================
 
 ======================================================================== */
 // https://developer.paypal.com/api/rest/authentication
 
-export const generateAccessToken = async () => {
-  const { PAYPAL_CLIENT_ID, PAYPAL_APP_SECRET } = process.env
-  const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_APP_SECRET}`).toString('base64')
-
-  const res = await fetch(`${paypalApiUrl}/v1/oauth2/token`, {
-    method: 'POST',
-    body: 'grant_type=client_credentials',
-    headers: {
-      Authorization: `Basic ${auth}`,
-      'Content-Type': 'application/x-www-form-urlencoded'
-    }
-  })
-
-  if (!res.ok) {
-    const resText = await res.text()
-    const errorMessage = typeof resText === 'string' ? resText : 'Unable to generate PayPal access token.'
-    throw new Error(errorMessage)
-  }
-
-  ///////////////////////////////////////////////////////////////////////////
-  //
-  // Sample Response:
-  //
-  // {
-  //   "scope": "https://uri.paypal.com/services/invoicing https://uri.paypal.com/services/disputes/read-buyer https://uri.paypal.com/services/payments/realtimepayment https://uri.paypal.com/services/disputes/update-seller https://uri.paypal.com/services/payments/payment/authcapture openid https://uri.paypal.com/services/disputes/read-seller https://uri.paypal.com/services/payments/refund https://api-m.paypal.com/v1/vault/credit-card https://api-m.paypal.com/v1/payments/.* https://uri.paypal.com/payments/payouts https://api-m.paypal.com/v1/vault/credit-card/.* https://uri.paypal.com/services/subscriptions https://uri.paypal.com/services/applications/webhooks",
-  //   "access_token": "A21AAFEpH4PsADK7qSS7pSRsgzfENtu-Q1ysgEDVDESseMHBYXVJYE8ovjj68elIDy8nF26AwPhfXTIeWAZHSLIsQkSYz9ifg",
-  //   "token_type": "Bearer",
-  //   "app_id": "APP-80W284485P519543T",
-  //   "expires_in": 31668,
-  //   "nonce": "2020-04-03T15:35:36ZaYZlGvEkV4yVSz8g6bAKFoGSEzuy3CQcz3ljhibkOHg"
-  // }
-  //
-  ///////////////////////////////////////////////////////////////////////////
-
-  const json = (await res.json()) as { access_token: string; [key: string]: unknown }
-  return json.access_token
-}
-
-/* ========================================================================
-
-======================================================================== */
-
 export const paypal = {
   /* ======================
 
   ====================== */
   // https://developer.paypal.com/api/orders/v2
-  // Go here to see dashboard results: https://developer.paypal.com/dashboard/api-calls/sandbox
+  // https://developer.paypal.com/sdk/orders/v2/orders-create
+  // Go here to see dash board results: https://developer.paypal.com/dashboard/api-calls/sandbox
 
-  createOrder: async function createOrder(price: number) {
-    const accessToken = await generateAccessToken()
+  createOrder: async function createOrder(price: string) {
+    const accessToken = await createPayPalAccessToken()
+
+    if (!accessToken) {
+      // Internally, createPayPalAccessToken() will console.error()
+      throw new CustomError({
+        code: codes.INTERNAL_SERVER_ERROR,
+        message: 'Unable to generate PayPal access token.'
+      })
+    }
+
     const url = `${paypalApiUrl}/v2/checkout/orders`
 
     const res = await fetch(url, {
@@ -70,6 +59,10 @@ export const paypal = {
           {
             amount: {
               currency_code: 'USD',
+              // ⚠️ PayPal's schema defines amount.value as a string. Originally, price was type number.
+              // PayPal often tolerates that, but it should be a string.
+              // https://developer.paypal.com/sdk/orders/v2/orders-create#request-body.applicationjson.purchase_units.amount.value
+
               value: price
             }
           }
@@ -78,14 +71,19 @@ export const paypal = {
     })
 
     if (!res.ok) {
+      // # Why are we doing this?
+
       const resText = await res.text()
-      const errorMessage = typeof resText === 'string' ? resText : 'Unable to create PayPal order.'
-      throw new Error(errorMessage)
+      throw new CustomError({
+        code: codes.INTERNAL_SERVER_ERROR,
+        message: typeof resText === 'string' ? resText : 'Unable to create PayPal order.'
+      })
     }
 
     ///////////////////////////////////////////////////////////////////////////
     //
-    // Sample Response:
+    // The json will look something like this. It would be nice if we had some
+    // kind of official PayPal type here.
     //
     // {
     //   id: '3CV76450RN084984Y',
@@ -116,7 +114,7 @@ export const paypal = {
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    const json = (await res.json()) as { id: string; status: string; [key: string]: unknown }
+    const json = (await res.json()) as PayPalOrder
     return json
   },
 
@@ -126,7 +124,16 @@ export const paypal = {
   // https://developer.paypal.com/api/orders/v2/orders-capture
 
   capturePayment: async function capturePayment(orderId: string) {
-    const accessToken = await generateAccessToken()
+    const accessToken = await createPayPalAccessToken()
+
+    if (!accessToken) {
+      // Internally, createPayPalAccessToken() will console.error()
+      throw new CustomError({
+        code: codes.INTERNAL_SERVER_ERROR,
+        message: 'Unable to generate PayPal access token.'
+      })
+    }
+
     const url = `${paypalApiUrl}/v2/checkout/orders/${orderId}/capture`
 
     const res = await fetch(url, {
@@ -138,12 +145,35 @@ export const paypal = {
     })
 
     if (!res.ok) {
-      const resText = await res.text()
-      const errorMessage = typeof resText === 'string' ? resText : 'Unable to create PayPal order.'
-      throw new Error(errorMessage)
+      const resText = await res.text() // # Why are we doing this?
+      throw new CustomError({
+        code: codes.INTERNAL_SERVER_ERROR,
+        message: typeof resText === 'string' ? resText : 'Unable to capture PayPal payment.'
+      })
     }
 
-    const json = await res.json()
+    ///////////////////////////////////////////////////////////////////////////
+    //
+    // The json will look something like this. It would be nice if we had some
+    // kind of official PayPal type here.
+    //
+    //   {
+    //     id: '3NR29253YS715394K',
+    //     status: 'COMPLETED',
+    //     payment_source: { paypal: [Object] },
+    //     purchase_units: [ [Object] ],
+    //     payer: {
+    //       name: [Object],
+    //       email_address: 'joe@example.com',
+    //       payer_id: 'Q8KL5RFQZQ5PC',
+    //       address: [Object]
+    //     },
+    //     links: [ [Object] ]
+    //   }
+    //
+    ///////////////////////////////////////////////////////////////////////////
+
+    const json = (await res.json()) as PayPalOrder
     return json
   }
 }

@@ -111,7 +111,7 @@ export async function createPayPalOrder(orderId: string) {
     ====================== */
     // The amount comes from the order in the database, never from the client.
 
-    const paypalOrder = await paypal.createOrder(Number(order.totalPrice))
+    const paypalOrder = await paypal.createOrder(order.totalPrice)
 
     /* ======================
     Save the PayPal order id

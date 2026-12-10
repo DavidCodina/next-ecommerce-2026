@@ -32,7 +32,8 @@
 //
 // ////////////////////////////////////////////////////////////////////////
 
-type CustomErrorConfig = { code?: string; message: string; name?: string }
+type CustomErrorConfig = { code: string; message: string; name?: string }
+
 export class CustomError extends Error {
   public code?: string
 

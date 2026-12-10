@@ -1,8 +1,8 @@
 ///////////////////////////////////////////////////////////////////////////
 //
-// This server-only function is similar to updateOrderToPaid in src/actions.
+// This server-only function is similar to the admin updateOrderToPaid in src/actions.
 // However this version does not do an authentication/authorization check.
-// Moreover, it's not a server action. If it was, any client could call it directly,
+// Moreover, it's NOT a server action. If it was, any client could call it directly,
 // and without the auth check, you'd then have a pretty big security vulnerability.
 //
 // Instead, what's happening is that this version of updateOrderToPaid is ONLY
@@ -16,23 +16,8 @@
 import 'server-only'
 
 import { prisma } from '@/lib/db/prisma'
-import { codes } from '@/utils'
+import { CustomError, codes } from '@/utils'
 import type { PaymentResult } from '@/types'
-
-/* ======================
-    Internal error type
-====================== */
-// Lets us throw from inside the transaction (which rolls everything back)
-// and still return a specific code to the caller.
-
-class OrderUpdateError extends Error {
-  code: string
-
-  constructor(code: string, message: string) {
-    super(message)
-    this.code = code
-  }
-}
 
 /* ========================================================================
 
@@ -67,7 +52,10 @@ export async function updateOrderToPaid({
       })
 
       if (!order) {
-        throw new OrderUpdateError(codes.NOT_FOUND, 'Order not found.')
+        throw new CustomError({
+          code: codes.NOT_FOUND,
+          message: 'Order not found.'
+        })
       }
 
       /* ======================
@@ -109,7 +97,10 @@ export async function updateOrderToPaid({
           )
         }
 
-        throw new OrderUpdateError(codes.CONFLICT, 'The order has already been paid.')
+        throw new CustomError({
+          code: codes.CONFLICT,
+          message: 'The order has already been paid.'
+        })
       }
 
       /* ======================
@@ -136,12 +127,13 @@ export async function updateOrderToPaid({
       const expectedAmountInCents = Math.round(Number(order.totalPrice) * 100)
 
       if (amountReceivedInCents !== expectedAmountInCents || currency.toLowerCase() !== 'usd') {
-        throw new OrderUpdateError(
-          codes.BAD_REQUEST,
-          `Payment mismatch for order ${orderId}: expected ` +
+        throw new CustomError({
+          code: codes.BAD_REQUEST,
+          message:
+            `Payment mismatch for order ${orderId}: expected ` +
             `${expectedAmountInCents} usd, received ` +
             `${amountReceivedInCents} ${currency}.`
-        )
+        })
       }
 
       // ⚠️ Stronger binding (recommended): store the PaymentIntent id on the
@@ -167,7 +159,10 @@ export async function updateOrderToPaid({
       })
 
       if (count === 0) {
-        throw new OrderUpdateError(codes.CONFLICT, 'The order has already been paid.')
+        throw new CustomError({
+          code: codes.CONFLICT,
+          message: 'The order has already been paid.'
+        })
       }
 
       /* ======================
@@ -207,7 +202,7 @@ export async function updateOrderToPaid({
       message: 'The order has been updated as paid.',
       success: true
     }
-  } catch (error) {
+  } catch (err) {
     // Expected failures (not found, already paid, mismatch) keep their
     // specific code so the webhook route can decide whether Stripe should
     // retry.
@@ -234,16 +229,16 @@ export async function updateOrderToPaid({
 
     ///////////////////////////////////////////////////////////////////////////
 
-    if (error instanceof OrderUpdateError) {
+    if (err instanceof CustomError) {
       return {
-        code: error.code,
+        code: err.code,
         data: null,
-        message: error.message,
+        message: err.message,
         success: false
       }
     }
 
-    console.error('updateOrderToPaid failed:', error)
+    console.error('updateOrderToPaid failed:', err)
 
     return {
       code: codes.INTERNAL_SERVER_ERROR,

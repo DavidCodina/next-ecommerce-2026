@@ -1,7 +1,8 @@
 /**
  * @jest-environment node
  */
-import { generateAccessToken, paypal } from './'
+import { paypal } from './'
+import { createPayPalAccessToken } from './utils'
 
 /* ======================
 
@@ -9,9 +10,17 @@ import { generateAccessToken, paypal } from './'
 // Test to generate access token from paypal
 
 test('generates token from paypal', async () => {
-  const tokenResponse = await generateAccessToken()
+  const tokenResponse = await createPayPalAccessToken()
   // console.log(tokenResponse) // => A21AAJh9XmYkYGJm-n7aH7VYXAUO7Y3xkE3fcJ2-xUK_E18MngbkRsuOcjGHDYICmExFPwgbX3a003L7yCowL8xxNOC6_4J7w
-  expect(typeof tokenResponse).toBe('string')
+  // expect(typeof tokenResponse).toBe('string')
+
+  // Do this instead of the above expect. Why? The above approach is a runtime assertion,
+  // and TypeScript doesn't treat Jest's expect as a type guard.
+  if (tokenResponse === null) {
+    throw new Error('createPayPalAccessToken returned null')
+  }
+
+  // 'tokenResponse' is possibly 'null'.ts(18047)
   expect(tokenResponse.length).toBeGreaterThan(0)
 })
 
@@ -23,7 +32,7 @@ test('generates token from paypal', async () => {
 
 test('creates a paypal order', async () => {
   // const token = await generateAccessToken()
-  const price = 10.0
+  const price = '10.00'
 
   const res = (await paypal.createOrder(price)) as { id: string; status: string }
 
@@ -45,7 +54,7 @@ test('simulate capturing a payment from an order', async () => {
 
   const mockCapturePayment = jest.spyOn(paypal, 'capturePayment').mockResolvedValue({
     status: 'COMPLETED'
-  })
+  } as any)
 
   const captureResponse = await paypal.capturePayment(orderId)
   expect(captureResponse).toHaveProperty('status', 'COMPLETED')

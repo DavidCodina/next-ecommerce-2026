@@ -164,7 +164,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    const captureData: any = await paypal.capturePayment(data.orderID)
+    const captureData = await paypal.capturePayment(data.orderID)
     const capture = captureData?.purchase_units?.[0]?.payments?.captures?.[0]
 
     // Both the PayPal order AND the individual capture must be COMPLETED.
