@@ -3,6 +3,7 @@ import Stripe from 'stripe'
 
 import { updateOrderToPaid } from '@/server-functions'
 import { codes } from '@/utils'
+import type { PaymentResult } from '@/types'
 
 /* ========================================================================
 
@@ -109,17 +110,19 @@ export async function POST(req: NextRequest) {
   // cheap payment can't be used to mark an expensive order as paid, even
   // if the metadata were somehow pointed at the wrong order.
 
+  const paymentResult: PaymentResult = {
+    id: charge.id,
+    status: 'COMPLETED',
+    emailAddress: charge.billing_details.email ?? '',
+    // No need for Math.round() here.
+    pricePaid: (charge.amount / 100).toFixed(2)
+  }
+
   const result = await updateOrderToPaid({
     orderId,
     amountReceivedInCents: charge.amount,
     currency: charge.currency,
-    paymentResult: {
-      id: charge.id,
-      status: 'COMPLETED',
-      emailAddress: charge.billing_details.email ?? '',
-      // No need for Math.round() here.
-      pricePaid: (charge.amount / 100).toFixed(2)
-    }
+    paymentResult: paymentResult
   })
 
   /* ======================

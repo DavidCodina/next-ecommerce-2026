@@ -2,10 +2,8 @@
 
 import { prisma } from '@/lib/db/prisma'
 import { codes } from '@/utils'
-
 import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
-
 import type { PaymentResult } from '@/types'
 
 /* ========================================================================
@@ -85,7 +83,7 @@ export async function createPayPalOrder(orderId: string) {
     }
 
     /* ======================
-         Order state
+         Order State
     ====================== */
     // A paid order's paymentResult holds the real payment record. Creating a
     // new PayPal order would overwrite it, so refuse.
