@@ -6,7 +6,7 @@ import { UserCog } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components'
 
-import { updateOrderToPaid } from '@/actions' // For cash on delivery payments
+import { adminUpdateOrderToPaid } from '@/actions' // For cash on delivery payments
 
 /* ========================================================================
 
@@ -24,7 +24,7 @@ export const MarkAsPaidButton = ({ orderId }: { orderId: string }) => {
     if (isPending) return
 
     startTransition(async () => {
-      const { message, success } = await updateOrderToPaid({ orderId })
+      const { message, success } = await adminUpdateOrderToPaid({ orderId })
       if (success !== true) {
         toast.error(message)
       } else {

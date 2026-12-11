@@ -1,14 +1,19 @@
 ///////////////////////////////////////////////////////////////////////////
 //
-// This server-only function is similar to the admin updateOrderToPaid in src/actions.
-// However this version does not do an authentication/authorization check.
-// Moreover, it's NOT a server action. If it was, any client could call it directly,
-// and without the auth check, you'd then have a pretty big security vulnerability.
+// ⚠️ Note: this server-only function does not do an authentication/authorization check.
+// It's up to the consuming code to provide its own check. Moreover, it's NOT a server action.
+// If it was, any client could call it directly,and without the auth check, you'd then have a
+// pretty big security vulnerability.
 //
-// Instead, what's happening is that this version of updateOrderToPaid is ONLY
-// called on the server by the Stripe webhook endpoint where we've performed
-// the signature verification, or the PayPal approvePayPalOrder() server action
-// after we've authenticated and authorized the user.
+// This function is called by the following server code:
+//
+//   - The Stripe webhook endpoint, where we've performed the signature verification
+//
+//   - The PayPal approvePayPalOrder() server action, after we've authenticated
+//     and authorized the user
+//
+//   - The adminUpdateOrderToPaid() server action, after we've
+//     authenticated and authorized the admin
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -16,7 +21,7 @@
 import 'server-only'
 
 import { prisma } from '@/lib/db/prisma'
-import { CustomError, codes } from '@/utils'
+import { CustomError, codes, serializeData } from '@/utils'
 import type { PaymentResult } from '@/types'
 
 /* ========================================================================
@@ -24,13 +29,14 @@ import type { PaymentResult } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// # Task 1: Based on this version. Have AI refactor the actual admin version of updateOrderToPaid server action.
+// # Task 1: Complete Stripe webhook implementation. Possibly move the API endpoint into api/public, or find out it's exaxt URL.
 //
-// # Task 2: Complete Stripe webhook implementation. Possibly move the API endpoint into api/public, or find out it's exaxt URL.
+// # Task 2: Push to Vercel and test both PayPal and Stripe flows.
 //
-// # Task 3: Push to Vercel and test both PayPal and Stripe flows.
+// # Task 3: See order/[id]/page.tsx - store the PaymentIntent id on the order
 //
-// # Task 4: See order/[id]/page.tsx - store the PaymentIntent id on the order
+// # Task 4A: rename all admin server actions such that 'admin' is prepended.
+// # Task 4B: Move all admin server actions into src/actions/admin
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -38,12 +44,16 @@ export async function updateOrderToPaid({
   orderId,
   paymentResult,
   amountReceivedInCents,
-  currency
+  currency,
+  // Opt-in. Stripe and PayPal don't need the order back, so they
+  // skip the extra query. The adminUpdateOrderToPaid() passes true.
+  returnUpdatedOrder = false
 }: {
   orderId: string
   paymentResult?: PaymentResult
   amountReceivedInCents: number
   currency: string
+  returnUpdatedOrder?: boolean
 }) {
   try {
     /* ======================
@@ -51,7 +61,7 @@ export async function updateOrderToPaid({
     ====================== */
     // Transaction to update order and account for product stock
 
-    const _updatedOrder = await prisma.$transaction(async (tx) => {
+    const updatedOrder = await prisma.$transaction(async (tx) => {
       /* ======================
           Load the order
       ====================== */
@@ -70,7 +80,7 @@ export async function updateOrderToPaid({
       }
 
       /* ======================
-          Already paid?
+          Already Paid?
       ====================== */
       ///////////////////////////////////////////////////////////////////////////
       //
@@ -198,26 +208,43 @@ export async function updateOrderToPaid({
         })
       }
 
+      /* ======================
+        Return Updated Order
+      ====================== */
+      ///////////////////////////////////////////////////////////////////////////
+      //
+      // Return the updated order, but only when the caller asked.
       // Not needed for Stripe or PayPal.
-      // return tx.order.findUniqueOrThrow({
-      //   where: { id: orderId },
-      //   include: { orderItems: true,  user: { select: { name: true, email: true } } }
-      // })
+      //
+      // The read happens INSIDE the transaction on purpose. If it throws, the
+      // whole transaction rolls back (the order is NOT marked paid and stock
+      // is NOT decremented), so reporting a failure is truthful. There is no
+      // state where the order is paid but the caller got no data.
+      //
+      ///////////////////////////////////////////////////////////////////////////
+
+      if (!returnUpdatedOrder) {
+        return null
+      }
+
+      return tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: {
+          orderItems: true,
+          user: { select: { name: true, email: true } }
+        }
+      })
     })
 
     return {
       code: codes.UPDATED,
-      // Not needed for Stripe or PayPal
-      // data: serializeData(updatedOrder),
-      data: null,
+      data: updatedOrder ? serializeData(updatedOrder) : null,
       message: 'The order has been updated as paid.',
       success: true
     }
   } catch (err) {
-    // Expected failures (not found, already paid, mismatch) keep their
-    // specific code so the webhook route can decide whether Stripe should
-    // retry.
-    //
+    // Expected failures (not found, already paid, mismatch) keep their specific
+    // code so the webhook route can decide whether Stripe should retry.
     // ⚠️ Anything unexpected becomes a 500-style failure, which makes Stripe retry later.
 
     if (err instanceof CustomError) {
