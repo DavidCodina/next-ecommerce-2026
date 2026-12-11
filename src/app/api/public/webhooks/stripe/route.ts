@@ -61,20 +61,22 @@ export async function POST(req: NextRequest) {
 
   try {
     event = Stripe.webhooks.constructEvent(
-      await req.text(), // payload
-      signature, // header - proves the event came from Stripe and wasn't tampered with.
-      webhookSecret // secret
+      await req.text(), // Payload
+      signature, // Header - proves the event came from Stripe and wasn't tampered with.
+      webhookSecret // Secret
     )
   } catch {
     return NextResponse.json({ message: 'Invalid signature' }, { status: 400 })
   }
 
   /* ======================
-      Event filtering
+      Event Filtering
   ====================== */
   // Anything past this point is a genuine, untampered Stripe event.
   // We only act on the one event type we care about. Everything else gets
   // a 200 so Stripe doesn't keep retrying events we intentionally ignore.
+  // The webhook configurarion on the Stripe dashboard also limits the event
+  // scope to charge.succeeded.
 
   if (event.type !== 'charge.succeeded') {
     return NextResponse.json({
@@ -85,7 +87,7 @@ export async function POST(req: NextRequest) {
   const charge = event.data.object
 
   /* ======================
-      Extract order info
+      Extract Order Info
   ====================== */
   // The orderId comes from charge.metadata. This is trustworthy ONLY
   // because the event is signed AND because you set the metadata
@@ -103,7 +105,7 @@ export async function POST(req: NextRequest) {
   }
 
   /* ======================
-      Mark order as paid
+      Mark Order As Paid
   ====================== */
   // We pass the amount and currency Stripe actually collected. The action
   // compares them against the order total inside a DB transaction, so a
@@ -123,6 +125,7 @@ export async function POST(req: NextRequest) {
     amountReceivedInCents: charge.amount,
     currency: charge.currency,
     paymentResult: paymentResult
+    // returnUpdatedOrder: false // Default: false
   })
 
   /* ======================

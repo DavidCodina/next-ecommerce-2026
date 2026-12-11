@@ -29,7 +29,9 @@ import type { PaymentResult } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// # Task 1: Complete Stripe webhook implementation. Possibly move the API endpoint into api/public, or find out it's exaxt URL.
+// # Task 1: Complete Stripe webhook implementation.
+// # Possibly move the API endpoint into api/public, or find out it's exaxt URL.
+// # Test live demo on Vercel.
 //
 // # Task 2: Push to Vercel and test both PayPal and Stripe flows.
 //
