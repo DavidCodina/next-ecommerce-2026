@@ -5,7 +5,7 @@ import PurchaseReceiptEmail from './PurchaseReceiptEmail'
 import type { AugmentedOrder } from './types'
 
 const resend = new Resend(process.env.RESEND_API_KEY as string)
-const isDev = process.env.NODE_ENV === 'development'
+// const isDev = process.env.NODE_ENV === 'development'
 
 /* ========================================================================
 
@@ -35,7 +35,8 @@ export const sendPurchaseReceipt = async ({ order }: { order: AugmentedOrder }) 
       // or a domain we own.
       //
       ///////////////////////////////////////////////////////////////////////////
-      to: isDev ? ['delivered@resend.dev', order.user.email] : order.user.email,
+      // to: isDev ? 'delivered@resend.dev' : order.user.email,
+      to: order.user.email,
       subject: `Order Confirmation ${order.id}`,
       react: <PurchaseReceiptEmail order={order} />
     })
