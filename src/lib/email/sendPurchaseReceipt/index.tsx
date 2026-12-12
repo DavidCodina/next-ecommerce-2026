@@ -10,7 +10,7 @@ const resend = new Resend(process.env.RESEND_API_KEY as string)
 /* ========================================================================
 
 ======================================================================== */
-// Note: verifying that this works is easiest to do against PayPal. Why?
+//  Note: verifying that this works is easiest to do against PayPal. Why?
 // The Stripe flow is dependent on the Stripe webhook working, and currently
 // it only works when deployed to the live Vercel instance (i.e., no localhost).
 
