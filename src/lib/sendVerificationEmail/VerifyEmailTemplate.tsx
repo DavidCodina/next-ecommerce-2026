@@ -77,6 +77,7 @@ const hr = {
 // ✅ OrcDev                  : https://www.youtube.com/watch?v=psEbIHyuutk
 //    He uses a cool AI tool (by Resend) for generating email code: https://new.email/
 //    It seems to generate templates using react-email + <Tailwind>
+//    But it's now been sunset: https://resend.com/blog/sunsetting-new-email
 //
 // ✅ Coding In FLow at 53:45 : https://www.youtube.com/watch?v=w5Emwt3nuV0
 //   ❗️ Review and possibly implement davidscript.com domain.

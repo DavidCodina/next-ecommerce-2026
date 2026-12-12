@@ -7,6 +7,33 @@ export const metadata: Metadata = {
   description: 'A Test Page'
 }
 
+// import  PurchaseReceiptEmail  from '@/lib/email/sendPurchaseReceipt/PurchaseReceiptEmail'
+
+export type OrderItem = {
+  productId: string
+  slug: string
+  image: string
+  name: string
+  price: string
+  qty: number
+}
+
+// const mockOrder: any = {
+//   id: 'abc123',
+//   createdAt: '2026-12-11 19:01:37.753',
+//   totalPrice: '123.45',
+//   orderItems: [
+//     {
+//       productId: '1',
+//       slug: 'mock-item-1',
+//       image: '/images/image-not-available.png',
+//       name: 'Mock Item 1',
+//       price: '123.45',
+//       qty: 1
+//     }
+//   ]
+// }
+
 /* ========================================================================
               
 ======================================================================== */
@@ -30,6 +57,8 @@ const PageTest = async () => {
         >
           Test Page
         </Title>
+
+        {/* <PurchaseReceiptEmail order={mockOrder} /> */}
       </PageContainer>
     </Page>
   )
