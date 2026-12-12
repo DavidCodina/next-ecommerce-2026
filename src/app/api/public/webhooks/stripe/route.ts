@@ -3,7 +3,10 @@ import Stripe from 'stripe'
 
 import { updateOrderToPaid } from '@/server-functions'
 import { codes } from '@/utils'
-import type { PaymentResult } from '@/types'
+
+import { sendPurchaseReceipt } from '@/lib/email'
+
+import type { PaymentResult, ShippingAddress } from '@/types'
 
 /* ========================================================================
 
@@ -125,8 +128,31 @@ export async function POST(req: NextRequest) {
     amountReceivedInCents: charge.amount,
     currency: charge.currency,
     paymentResult: paymentResult
-    // returnUpdatedOrder: false // Default: false
   })
+
+  /* ======================
+     sendPurchaseReceipt()
+  ====================== */
+  // Todo: Check this strategy with AI to see if it's all best practice...
+
+  // This is more of a side effect, so don't response with an error if this fails.
+
+  // Already serialized inside updateOrderToPaid(), but TypeScript still thinks it could be null.
+  const updatedOrder = result.data
+
+  if (updatedOrder) {
+    sendPurchaseReceipt({
+      order: {
+        ...updatedOrder,
+        shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
+        paymentResult: updatedOrder.paymentResult as PaymentResult
+      }
+    }).catch((err) => {
+      console.error('sendPurchaseReceipt() failed within Stripe webhook.', err)
+    })
+  } else {
+    console.error('Unable to call sendPurchaseReceipt() from Stripe webhook API route because updatedOrder not found.')
+  }
 
   /* ======================
   Response (Back to Stripe)

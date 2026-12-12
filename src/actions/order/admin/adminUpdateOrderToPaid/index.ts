@@ -122,11 +122,7 @@ export async function adminUpdateOrderToPaid({
       orderId,
       amountReceivedInCents: Math.round(Number(order.totalPrice) * 100),
       currency: 'usd',
-      paymentResult,
-      // Ask the shared function to return the updated order. It's
-      // read inside its transaction, so if that read fails, nothing is
-      // marked paid and the failure below is truthful.
-      returnUpdatedOrder: true
+      paymentResult
     })
 
     // If updateOrderToPaid() was unsuccessful for any reason,

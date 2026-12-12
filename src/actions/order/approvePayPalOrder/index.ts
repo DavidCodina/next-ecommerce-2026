@@ -8,7 +8,9 @@ import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
 import { updateOrderToPaid } from '@/server-functions'
 
-import type { PaymentResult } from '@/types'
+import { sendPurchaseReceipt } from '@/lib/email'
+
+import type { PaymentResult, ShippingAddress } from '@/types'
 
 /* ========================================================================
 
@@ -197,6 +199,32 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
       currency: String(capture.amount?.currency_code),
       paymentResult: paymentResult
     })
+
+    /* ======================
+      sendPurchaseReceipt()
+    ====================== */
+    // This is more of a side effect, so don't response with an error if this fails.
+
+    // Already serialized inside updateOrderToPaid(), but TypeScript still thinks it could be null.
+    const updatedOrder = result.data
+
+    if (updatedOrder) {
+      sendPurchaseReceipt({
+        order: {
+          ...updatedOrder,
+          shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
+          paymentResult: updatedOrder.paymentResult as PaymentResult
+        }
+      }).catch((err) => {
+        console.error('sendPurchaseReceipt() failed within approvePayPalOrder().', err)
+      })
+    } else {
+      console.error('Unable to call sendPurchaseReceipt() from approvePayPalOrder() because updatedOrder not found.')
+    }
+
+    /* ======================
+
+  ====================== */
 
     // PayPal has already taken the money at this point, and unlike Stripe
     // there's no webhook retry, so a failure here must be logged loudly.

@@ -17,10 +17,6 @@ export const sendPurchaseReceipt = async ({ order }: { order: AugmentedOrder }) 
     from: `${APP_NAME} <${SENDER_EMAIL}>`,
     to: isDev ? ['delivered@resend.dev'] : order.user.email,
     subject: `Order Confirmation ${order.id}`,
-    react: (
-      <PurchaseReceiptEmail
-      // # order={order}
-      />
-    )
+    react: <PurchaseReceiptEmail order={order} />
   })
 }

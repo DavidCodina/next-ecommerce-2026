@@ -22,6 +22,7 @@ import 'server-only'
 
 import { prisma } from '@/lib/db/prisma'
 import { CustomError, codes, serializeData } from '@/utils'
+
 import type { PaymentResult } from '@/types'
 
 /* ========================================================================
@@ -29,7 +30,8 @@ import type { PaymentResult } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// ` Task 1: Push to Vercel and test both PayPal and Stripe flows.
+// ` Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
+// ` Still needs SENDER_EMAIL on Vercel.
 //
 // # Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
 //
@@ -46,16 +48,12 @@ export async function updateOrderToPaid({
   orderId,
   paymentResult,
   amountReceivedInCents,
-  currency,
-  // Opt-in. Stripe and PayPal don't need the order back, so they
-  // skip the extra query. The adminUpdateOrderToPaid() passes true.
-  returnUpdatedOrder = false
+  currency
 }: {
   orderId: string
   paymentResult?: PaymentResult
   amountReceivedInCents: number
   currency: string
-  returnUpdatedOrder?: boolean
 }) {
   try {
     /* ======================
@@ -215,8 +213,8 @@ export async function updateOrderToPaid({
       ====================== */
       ///////////////////////////////////////////////////////////////////////////
       //
-      // Return the updated order, but only when the caller asked.
-      // Not needed for Stripe or PayPal.
+      // Stripe and PayPal technically don't need the order back.
+      // However, both Stripe and PayPal flows call sendPurchaseReceipt().
       //
       // The read happens INSIDE the transaction on purpose. If it throws, the
       // whole transaction rolls back (the order is NOT marked paid and stock
@@ -224,10 +222,6 @@ export async function updateOrderToPaid({
       // state where the order is paid but the caller got no data.
       //
       ///////////////////////////////////////////////////////////////////////////
-
-      if (!returnUpdatedOrder) {
-        return null
-      }
 
       return tx.order.findUniqueOrThrow({
         where: { id: orderId },
@@ -268,11 +262,3 @@ export async function updateOrderToPaid({
     }
   }
 }
-
-// #  sendPurchaseReceipt({
-// #   order: {
-// #     ...updatedOrder,
-// #     shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
-// #     paymentResult: updatedOrder.paymentResult as PaymentResult
-// #   }
-// # })
