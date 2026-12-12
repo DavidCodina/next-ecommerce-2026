@@ -65,8 +65,6 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   // Check if payment is successful
   const isSuccess = paymentIntent.status === 'succeeded'
 
-  // # Not
-
   if (!isSuccess) return redirect(`/order/${id}`)
 
   /* ======================
@@ -89,18 +87,8 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
 
         <p className='mb-4 text-center'>We are processing your order.</p>
 
-        {/* # Note: Until we set up the webhook, the associated order/[id] page
-        # will show a status of "Not paid".
-
-        # The webhook doesn't work on localhost by default. If you want to get around
-        # this you can use NGROK. However, a hacky solution for dev 
-        # could just be to check the isSuccess value above and then make a DB call
-        # ourselves. Obviously, that's a super bad idea for production, but it could
-        # work here as a temporary measure.
-        
-        # Of course, if you do that, then there MUST also be development checks on the
-        # server action. Otherwise, you've just opened up an endpont that allows anyone
-        # to update their orders to paid!!! */}
+        {/* ⚠️ The webhook doesn't work on localhost by default. If you want 
+        to get around this you can use NGROK. */}
         <Button
           asChild
           className='mx-auto flex w-fit'

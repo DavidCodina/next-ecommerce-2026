@@ -29,16 +29,16 @@ import type { PaymentResult } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// # Task 1: Complete Stripe webhook implementation.
-// # Possibly move the API endpoint into api/public, or find out it's exaxt URL.
-// # Test live demo on Vercel.
+// ` Task 1: Push to Vercel and test both PayPal and Stripe flows.
 //
-// # Task 2: Push to Vercel and test both PayPal and Stripe flows.
+// # Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
 //
-// # Task 3: See order/[id]/page.tsx - store the PaymentIntent id on the order
+// # Task 3A: rename all admin server actions such that 'admin' is prepended.
+// # Task 3B: Move all admin server actions into src/actions/admin
 //
-// # Task 4A: rename all admin server actions such that 'admin' is prepended.
-// # Task 4B: Move all admin server actions into src/actions/admin
+// # Task 4: Update Stripe Elements Integration to use newer API.
+//
+// # Task 5: Set up local development Stripe webhook logic.
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -268,3 +268,11 @@ export async function updateOrderToPaid({
     }
   }
 }
+
+// #  sendPurchaseReceipt({
+// #   order: {
+// #     ...updatedOrder,
+// #     shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
+// #     paymentResult: updatedOrder.paymentResult as PaymentResult
+// #   }
+// # })

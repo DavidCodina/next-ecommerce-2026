@@ -56,7 +56,7 @@ export const sendVerificationEmail = async ({ email: _email, name, url }: SendVe
       // This is all demonstrated in the Brett Westwood tutorial at 40:20: https://www.youtube.com/watch?v=-qJ4-H00e0g
       //
       ///////////////////////////////////////////////////////////////////////////
-      from: 'onboarding@resend.dev', // In production use domain email.
+      from: process.env.SENDER_EMAIL || 'onboarding@resend.dev', // In production use domain email.
       to: ['delivered@resend.dev'], // In production use the actual email.
       subject: 'Email Verification',
       react: <VerifyEmailTemplate name={name} url={url} />

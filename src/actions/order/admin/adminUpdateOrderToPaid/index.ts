@@ -165,11 +165,3 @@ export async function adminUpdateOrderToPaid({
     }
   }
 }
-
-// #  sendPurchaseReceipt({
-// #   order: {
-// #     ...updatedOrder,
-// #     shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
-// #     paymentResult: updatedOrder.paymentResult as PaymentResult
-// #   }
-// # })

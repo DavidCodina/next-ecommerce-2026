@@ -47,14 +47,15 @@ export const ROLES = ['USER', 'ADMIN'] as const
 /* ======================
   
 ====================== */
+// Used in sendVerificationEmail, etc.
 
-// ! export const DEFAULT_PAYMENT_METHOD = process.env.DEFAULT_PAYMENT_METHOD || 'PayPal'
+export const SENDER_EMAIL = process.env.SENDER_EMAIL || 'onboarding@resend.dev'
 
 /* ======================
   
 ====================== */
 
-// export const PAGE_SIZE = Number(process.env.PAGE_SIZE) || 12
+// ! export const DEFAULT_PAYMENT_METHOD = process.env.DEFAULT_PAYMENT_METHOD || 'PayPal'
 
 /* ======================
   
@@ -96,5 +97,3 @@ export const ROLES = ['USER', 'ADMIN'] as const
 /* ======================
   
 ====================== */
-
-// export const SENDER_EMAIL = process.env.SENDER_EMAIL || 'onboarding@resend.dev'
