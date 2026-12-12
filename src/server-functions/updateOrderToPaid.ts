@@ -42,6 +42,8 @@ import type { PaymentResult } from '@/types'
 //
 // # Task 5: Set up local development Stripe webhook logic.
 //
+// # Task 6: The PayPal flow also needs a success screen.
+//
 ///////////////////////////////////////////////////////////////////////////
 
 export async function updateOrderToPaid({

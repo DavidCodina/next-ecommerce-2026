@@ -215,7 +215,7 @@ export default function PurchaseReceiptEmail({ order }: PurchaseReceiptEmailProp
         <Tailwind>
           <Head />
           <Body className='bg-white font-sans'>
-            <Container className='max-w-xl'>
+            <Container className='max-w-250'>
               <Heading className={`font-black uppercase ${textHighlightClass}`}>Purchase Receipt</Heading>
               {renderSection1()}
               {renderSection2()}
