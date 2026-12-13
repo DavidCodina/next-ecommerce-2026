@@ -131,27 +131,32 @@ export async function POST(req: NextRequest) {
   })
 
   /* ======================
-     sendPurchaseReceipt()
+   sendPurchaseReceipt()
   ====================== */
-  // Todo: Check this strategy with AI to see if it's all best practice...
+  // This is more of a side effect, so don't respond with an
+  // error to Stripe if this fails - ❌ { status: 4xx | 5xx }
+  // On the other hand, it's still important to log it.
 
-  // This is more of a side effect, so don't response with an error if this fails.
-
-  // Already serialized inside updateOrderToPaid(), but TypeScript still thinks it could be null.
   const updatedOrder = result.data
 
-  if (updatedOrder) {
-    sendPurchaseReceipt({
-      order: {
-        ...updatedOrder,
-        shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
-        paymentResult: updatedOrder.paymentResult as PaymentResult
+  if (result.success) {
+    if (updatedOrder) {
+      try {
+        await sendPurchaseReceipt({
+          order: {
+            ...updatedOrder,
+            shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
+            paymentResult: updatedOrder.paymentResult as PaymentResult
+          }
+        })
+      } catch (err) {
+        console.error('sendPurchaseReceipt() failed within Stripe webhook.', err)
       }
-    }).catch((err) => {
-      console.error('sendPurchaseReceipt() failed within Stripe webhook.', err)
-    })
-  } else {
-    console.error('Unable to call sendPurchaseReceipt() from Stripe webhook API route because updatedOrder not found.')
+    } else {
+      console.error(
+        'Unable to call sendPurchaseReceipt() from Stripe webhook API route because updatedOrder not found.'
+      )
+    }
   }
 
   /* ======================

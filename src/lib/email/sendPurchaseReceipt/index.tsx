@@ -16,10 +16,12 @@ const resend = new Resend(process.env.RESEND_API_KEY as string)
 
 export const sendPurchaseReceipt = async ({ order }: { order: AugmentedOrder }) => {
   try {
+    // Todo: Test resendError by making a purchase order against
+    // # an email that is NOT the associated Resend account email.
     const {
-      data: _data,
-      error: _error,
-      headers: _headers
+      data: _resendData,
+      error: resendError
+      // headers: _headers
     } = await resend.emails.send({
       // The SENDER_EMAIL const is set to: process.env.SENDER_EMAIL || 'onboarding@resend.dev' )
       from: `${APP_NAME} <${SENDER_EMAIL}>`,
@@ -40,7 +42,11 @@ export const sendPurchaseReceipt = async ({ order }: { order: AugmentedOrder }) 
       subject: `Order Confirmation ${order.id}`,
       react: <PurchaseReceiptEmail order={order} />
     })
+
+    if (resendError) {
+      console.error('Resend ErrorResponse from within sendPurchaseReceipt():', resendError)
+    }
   } catch (err) {
-    console.error('Unexpected error from sendPurchaseReceipt():', err)
+    console.error('Unexpected error from within sendPurchaseReceipt():', err)
   }
 }

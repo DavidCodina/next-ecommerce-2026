@@ -203,23 +203,27 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     /* ======================
       sendPurchaseReceipt()
     ====================== */
-    // This is more of a side effect, so don't response with an error if this fails.
+    // This is more of a side effect, so don't respond with an error if
+    // this fails. On the other hand, it's still important to log it.
 
-    // Already serialized inside updateOrderToPaid(), but TypeScript still thinks it could be null.
     const updatedOrder = result.data
 
-    if (updatedOrder) {
-      sendPurchaseReceipt({
-        order: {
-          ...updatedOrder,
-          shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
-          paymentResult: updatedOrder.paymentResult as PaymentResult
+    if (result.success) {
+      if (updatedOrder) {
+        try {
+          await sendPurchaseReceipt({
+            order: {
+              ...updatedOrder,
+              shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
+              paymentResult: updatedOrder.paymentResult as PaymentResult
+            }
+          })
+        } catch (err) {
+          console.error('sendPurchaseReceipt() failed within Stripe approvePayPalOrder().', err)
         }
-      }).catch((err) => {
-        console.error('sendPurchaseReceipt() failed within approvePayPalOrder().', err)
-      })
-    } else {
-      console.error('Unable to call sendPurchaseReceipt() from approvePayPalOrder() because updatedOrder not found.')
+      } else {
+        console.error('Unable to call sendPurchaseReceipt() from approvePayPalOrder() because updatedOrder not found.')
+      }
     }
 
     /* ======================

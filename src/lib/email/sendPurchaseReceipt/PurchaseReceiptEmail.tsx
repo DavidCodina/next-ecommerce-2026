@@ -124,7 +124,7 @@ export default function PurchaseReceiptEmail({ order }: PurchaseReceiptEmailProp
             <Text className='m-0'>{dateFormatter.format(new Date(order.createdAt))}</Text>
           </Column>
 
-          <Column className=''>
+          <Column align='right'>
             <Text className={`m-0 font-medium text-nowrap whitespace-nowrap ${textHighlightClass}`}>Price Paid</Text>
             <Text className='m-0'>{formatCurrency(order.totalPrice)}</Text>
           </Column>
