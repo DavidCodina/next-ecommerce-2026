@@ -3,9 +3,7 @@ import Stripe from 'stripe'
 
 import { updateOrderToPaid } from '@/server-functions'
 import { codes } from '@/utils'
-
 import { sendPurchaseReceipt } from '@/lib/email'
-
 import type { PaymentResult, ShippingAddress } from '@/types'
 
 /* ========================================================================
@@ -131,7 +129,7 @@ export async function POST(req: NextRequest) {
   })
 
   /* ======================
-   sendPurchaseReceipt()
+    sendPurchaseReceipt()
   ====================== */
   // This is more of a side effect, so don't respond with an
   // error to Stripe if this fails - ❌ { status: 4xx | 5xx }
@@ -154,7 +152,7 @@ export async function POST(req: NextRequest) {
       }
     } else {
       console.error(
-        'Unable to call sendPurchaseReceipt() from Stripe webhook API route because updatedOrder not found.'
+        `Stripe Webhook API Route: Order ${orderId} was marked paid but no order data was returned from updateOrderToPaid(), so the email receipt was not sent.`
       )
     }
   }

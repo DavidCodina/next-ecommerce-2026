@@ -7,7 +7,6 @@ import { codes } from '@/utils'
 import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
 import { updateOrderToPaid } from '@/server-functions'
-
 import { sendPurchaseReceipt } from '@/lib/email'
 
 import type { PaymentResult, ShippingAddress } from '@/types'
@@ -222,7 +221,9 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
           console.error('sendPurchaseReceipt() failed within Stripe approvePayPalOrder().', err)
         }
       } else {
-        console.error('Unable to call sendPurchaseReceipt() from approvePayPalOrder() because updatedOrder not found.')
+        console.error(
+          `approvePayPalOrder(): Order ${orderId} was marked paid but no order data was returned from updateOrderToPaid(), so the email receipt was not sent.`
+        )
       }
     }
 
