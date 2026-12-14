@@ -6,6 +6,15 @@ import { codes } from '@/utils'
 import { sendPurchaseReceipt } from '@/lib/email'
 import type { PaymentResult, ShippingAddress } from '@/types'
 
+// ! Adaptive Pricing is still untested. Your test almost certainly paid in USD from the US,
+// ! so amount_total and currency matched your order. If Adaptive Pricing is enabled on your
+// ! account, a customer in another country could be charged in their local currency.
+// ! Then amount_total and currency would be in that currency, and updateOrderToPaid
+// ! would reject the payment as a mismatch. The webhook would return 200 and only log it,
+// ! so the order would stay unpaid even though the customer was charged.
+// ! Check the setting in your Stripe Dashboard. If it's on, either turn it off or make
+// ! the amount check handle it. I haven't confirmed exactly how Stripe reports those fields in that case.
+
 /* ========================================================================
 
 ======================================================================== */
@@ -73,6 +82,8 @@ export async function POST(req: NextRequest) {
   /* ======================
       Event Filtering
   ====================== */
+  ///////////////////////////////////////////////////////////////////////////
+  //
   // Anything past this point is a genuine, untampered Stripe event.
   //
   //   - checkout.session.completed: fires when the customer completes checkout.
@@ -85,30 +96,16 @@ export async function POST(req: NextRequest) {
   // Everything else gets a 200 so Stripe doesn't keep retrying events we
   // intentionally ignore.
   //
-  // ✅ Changed: The webhook configuration on the Stripe dashboard should now list
-  // checkout.session.completed and checkout.session.async_payment_succeeded
-  // (it used to be limited to charge.succeeded).
+  ///////////////////////////////////////////////////////////////////////////
 
-  // ❌ Removed:
-  // ! if (event.type !== 'charge.succeeded') {
-  // !   return NextResponse.json({
-  // !     message: 'Event ignored (not charge.succeeded).'
-  // !   })
-  // ! }
-  // ! const charge = event.data.object
-
-  // ✅ Changed: new event filter
   if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') {
     return NextResponse.json({
       message: 'Event ignored (not a checkout.session success event).'
     })
   }
 
-  // ✅ Changed: the event object is now a Checkout Session (was a Charge)
   const session = event.data.object
 
-  // ✅ Changed: new check. Delayed payment method: the money hasn't arrived yet.
-  // A checkout.session.async_payment_succeeded event will follow.
   if (session.payment_status !== 'paid') {
     return NextResponse.json({ message: 'Session not paid yet.' })
   }
@@ -116,36 +113,23 @@ export async function POST(req: NextRequest) {
   /* ======================
       Extract Order Info
   ====================== */
-  // ✅ Changed: The orderId comes from session.metadata (was charge.metadata). This is
+  // The orderId comes from session.metadata (was charge.metadata). This is
   // trustworthy ONLY because the event is signed AND because you set the metadata
   // server-side when creating the Checkout Session (was PaymentIntent). Never let the
   // client supply it. Even so, we don't take the metadata on faith: the action
   // below re-checks the amount and currency against what's in your database.
 
-  // ❌ Removed: const orderId = charge.metadata?.orderId
-  // ✅ Changed: reads from session.metadata
   const orderId = session.metadata?.orderId
 
   if (!orderId) {
-    // Not one of our orders (or misconfigured). Retrying can't fix this,
-    // so acknowledge with 200 and log it.
-    // ❌ Removed: console.error(`charge.succeeded without orderId metadata: ${charge.id}`)
-    // ✅ Changed: logs the event type and session id
     console.error(`${event.type} without orderId metadata: ${session.id}`)
     return NextResponse.json({ message: 'No orderId in metadata.' })
   }
 
-  // ✅ Changed: new guard. amount_total is typed as number | null on a Checkout Session.
   if (session.amount_total === null) {
     console.error(`Checkout session ${session.id} has no amount_total.`)
     return NextResponse.json({ message: 'No amount_total on session.' })
   }
-  // ! const orderId = charge.metadata?.orderId
-
-  // ! if (!orderId) {
-  // !   console.error(`charge.succeeded without orderId metadata: ${charge.id}`)
-  // !   return NextResponse.json({ message: 'No orderId in metadata.' })
-  // ! }
 
   /* ======================
       Mark Order As Paid
@@ -155,12 +139,6 @@ export async function POST(req: NextRequest) {
   // cheap payment can't be used to mark an expensive order as paid, even
   // if the metadata were somehow pointed at the wrong order.
 
-  // ! The receipt email may come out empty. The handler reads charge.billing_details.email ?? ''.
-  // ! With Checkout, the email is collected by ContactDetailsElement and lives on session.customer_details.email.
-  // ! I'm not sure whether it is also copied to the charge's billing details, so test this.
-  // ! If it isn't, emailAddress will be '' in the stored paymentResult and in the receipt.
-
-  // ✅ Changed: new variable. session.payment_intent is a string id unless expanded.
   const paymentIntentId =
     typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
 

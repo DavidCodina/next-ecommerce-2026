@@ -2,6 +2,7 @@
 
 import { loadStripe } from '@stripe/stripe-js'
 // https://docs.stripe.com/js/react_stripe_js/checkout/checkout_provider
+
 import { CheckoutElementsProvider } from '@stripe/react-stripe-js/checkout'
 import { useTheme } from 'next-themes'
 import { Form } from './Form'

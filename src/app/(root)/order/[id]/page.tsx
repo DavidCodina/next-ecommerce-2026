@@ -5,7 +5,7 @@ import { getServerSessionOrThrow } from '@/server-utils'
 import Stripe from 'stripe'
 
 import { formatId } from '@/utils/formatId'
-import { SERVER_URL } from '@/lib/constants' // * New.....................
+import { SERVER_URL } from '@/lib/constants'
 import { Page, PageContainer, Title } from '@/components'
 import { OrderDetailsTable } from './components'
 
@@ -58,7 +58,12 @@ const OrderDetailsPage = async (props: {
     ///////////////////////////////////////////////////////////////////////////
     //
     // ⚠️ Create a Checkout Session instead of a PaymentIntent
-    // This way of doing things is now deprecated:
+    // Stripe announced the Payment Element working with the Checkout Sessions
+    // API in May 2025 at its Sessions conference. It's best described as a
+    // recommendation rather than a hard switch. However, The Elements docs now
+    // say Stripe recommends the Checkout Sessions API with the Payment Element
+    //
+    // This way of doing things is now discouraged:
     //
     //   const paymentIntent = await stripe.paymentIntents.create({
     //      amount: Math.round(Number(order.totalPrice) * 100),
@@ -68,7 +73,61 @@ const OrderDetailsPage = async (props: {
     //
     //   stripeClientSecret = paymentIntent.client_secret
     //
+    /////////////////////////
+    //
+    // Timeline:
+    //
+    // 2019: Checkout Sessions already existed. Stripe's changelog has a November 2019 entry
+    // about it, so the API itself goes back at least that far. At that point it only powered
+    // Stripe's hosted, redirect-based page.
+    //
+    // Before 2025: If you wanted Elements or the Payment Element in your own UI, you created a
+    // PaymentIntent. The Checkout Sessions API had no way to drive Elements.
+    //
+    // February 2024: Embedded Checkout launched. It's Stripe's prebuilt payment form, which you
+    // embed directly in your site. You could now stay on your own page, but you couldn't customize
+    // the form with Elements.
+    //
+    // March 31, 2025: The custom value for ui_mode was added to Checkout Sessions, which let you
+    // integrate Elements with the Checkout Sessions API. It manages tax, discounts, shipping
+    // and currency conversion. Stripe's changelog also has a May 2025 entry announcing Elements
+    // with the Checkout Sessions API.
+    //
+    // React naming: The first React API was CheckoutProvider with a useCheckout hook.
+    // It has since been renamed. useCheckout is now deprecated in favor of useCheckoutElements.
+    // CheckoutElementsProvider matches the rename of the underlying method to initCheckoutElementsSdk().
+    //
+    // March 25, 2026: The ui_mode values were renamed in API version 2026-03-25.dahlia.
+    //
+    //   - custom became elements
+    //   - embedded became embedded_page
+    //   - hosted became hosted_page.
+    //
+    // Using the old values on that version fails.
+    //
+    /////////////////////////
+    //
     // Migration Guide: https://docs.stripe.com/payments/payment-element/migration-ewcs
+    //
+    // Using checkout.sessions.creae() actually works a lot better than the old flow.
+    // The old version actually created the Dashboard transaction entry immediately,
+    // which could result in the piling up of abandoned intents. the new flow only
+    // creates a Stripe dashboard transaction when the customer submits payment.
+    //
+    // With Checkout Sessions, the PaymentIntent isn't created up front. The migration
+    // guide says each Checkout Session generates a PaymentIntent upon confirmation,
+    // which is when your customer clicks Purchase.
+    //
+    // ! The underlying problem hasn't gone away
+    // ! The Dashboard clutter was a symptom. Your page.tsx still creates a new Checkout Session
+    // ! on every load, so the issue from that earlier conversation is hidden but not fixed:
+    //
+    // ! Open the order in two tabs and you get two separate sessions.
+    // ! Pay in both and you get two successful PaymentIntents. The first marks the order paid,
+    // ! and the second hits your CONFLICT branch. The webhook returns 200, and the customer is
+    // ! charged twice with nothing flagging it.
+    //
+    // ! It's the same double-charge scenario as before, just no longer visible as incomplete rows.
     //
     ///////////////////////////////////////////////////////////////////////////
 
