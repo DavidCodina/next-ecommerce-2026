@@ -20,6 +20,7 @@ type StripeFormProps = {
 // Security Code:            123
 // Zip Code:                 80044 (Arbitrary)
 // Email:                    david@example.com
+
 export const StripeForm = ({ orderId, priceInCents }: StripeFormProps) => {
   const stripe = useStripe()
   const elements = useElements() // Passed into stripe.confirmPayment()
@@ -57,16 +58,18 @@ export const StripeForm = ({ orderId, priceInCents }: StripeFormProps) => {
       .then((result) => {
         const { error } = result
 
+        // # Add console.error() here.
+
         // # Review stripe docs for specific error types.
         if (error?.type === 'card_error' || error?.type === 'validation_error') {
-          setErrorMessage(error?.message ?? 'An unknown error occurred')
+          setErrorMessage(error?.message ?? 'An unknown error occurred.')
         } else if (error) {
           setErrorMessage('An unknown error occurred')
         }
         return result
       })
       .catch((err) => {
-        // # What should we do here?
+        // # Add console.error() here.
         return err
       })
       .finally(() => {

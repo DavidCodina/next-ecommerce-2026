@@ -47,6 +47,8 @@ type PageProps = {
 export const instant = false
 
 const PageStripePaymentSuccess = async (props: PageProps) => {
+  // # Add more validation for searchParams.
+
   const { id } = await props.params
   const { payment_intent: paymentIntentId } = await props.searchParams
 
@@ -70,6 +72,8 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   /* ======================
           return
   ====================== */
+  // # This page is still pretty bare.
+  // # What would we normally put here (i.e., reiterate an order summary)?
 
   return (
     <Page>

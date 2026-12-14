@@ -12,11 +12,7 @@ import { MarkAsPaidButton } from './MarkAsPaidButton'
 import { MarkAsDeliveredButton } from './MarkAsDeliveredButton'
 import { Order } from '@/types'
 
-import {
-  createPayPalOrder,
-  approvePayPalOrder
-  // deliverOrder
-} from '@/actions'
+import { createPayPalOrder, approvePayPalOrder } from '@/actions'
 import { StripePayment } from '../StripePayment'
 
 type OrderDetailsTableProps = {
@@ -99,7 +95,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
       <section className='overlow-x-auto col-span-2 space-y-4'>
         {/* =====================
           Card 1: Payment Method
-          ===================== */}
+        ===================== */}
 
         <div className='bg-card space-y-2 rounded-lg border p-4'>
           <h2 className='text-primary text-lg font-semibold'>Payment Method</h2>

@@ -20,6 +20,7 @@ datasource db {
 //
 ///////////////////////////////////////////////////////////////////////////
 
+// Product:   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 model Product {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name        String
@@ -32,19 +33,53 @@ model Product {
 
   ///////////////////////////////////////////////////////////////////////////
   //
-  // ⚠️ Brad is using the Prisma Decimal type for price and rating.
+  // Decimal vs Int:
+  //
+  // Here we're using the Prisma Decimal type for price and rating.
   // This converts to the numeric data type in Postgres. More importantly, 
   // it converts to type string in javascript after manual serialization.
   //
   // This approach of using what is essentially a string rather than a number 
-  // feels extremely unintuitive to me. However, the goal is ultimately to avoid
-  // floating point errors while also maintaining a formatted version of the price.
+  // feels unintuitive, but it's a common enough practice.
   //
-  // Using the Prisma Decimal type will not throw an error if the value is not limited
+  // You have human-readable prices at the database level. However, the Prisma
+  // Decimal type is not serializable, so we must convert it before sending it to the
+  // client. This also means that any price value going into the database must be 
+  // converted from a number to a string beforehand.
+  //
+  // It's arguably more common to use something like:
+  //
+  //   priceInCents Int
+  //
+  // But then you'd want to maintain consistency across all other schemas.
+  // For example, Order would then have:
+  //
+  //   itemsInCents     Int
+  //   shippingInCents  Int
+  //   taxInCents       Int
+  //   totalInCents     Int
+  //
+  // The nice thing about using cents is it matches what Stripe is already doing,
+  // it doesn't require serialization, and it avoids any potential floating-point
+  // precision errors. However, because this project initially was created using
+  // Decimal, I'm just keeping it like that. However, for new projects it's
+  // seriously worth considering switching to Int. Why? For a new Next.js 
+  // + Prisma + Stripe project, it comes down to practical friction rather than correctness:
+  // 
+  //   - Prisma's Decimal objects can't cross the Server Component to Client Component 
+  //     boundary or go through JSON without conversion, so you write extra code and 
+  //     risk subtle bugs at every boundary.
+  //
+  //   - Stripe and most payment APIs already speak integer minor units, so you skip a 
+  //     conversion step at checkout.
+  //
+  /////////////////////////
+  //
+  // Note: Using the Prisma Decimal type will not throw an error if the value is not limited
   // to two decimal places. Apparently, PostgreSQL will automatically round the value 
   // to match the specified scale, based on its internal rounding rules (typically round-half-up).
   // Ultimately, the server logic should manually control what gets input into the database prior
-  // to insertion. See PriceSchema
+  // to insertion.
   //
   ///////////////////////////////////////////////////////////////////////////
 
@@ -76,7 +111,6 @@ model Product {
   isFeatured Boolean     @default(false)
   banner     String?
   createdAt  DateTime    @default(now())
-  // reviews      Review[]
   orderItems OrderItem[]
   reviews    Review[]
 
@@ -124,6 +158,7 @@ model Cart {
   ///////////////////////////////////////////////////////////////////////////
 
   items         Json[]   @default([]) @db.Json
+  // For newer projects, use subtotalPrice
   itemsPrice    Decimal  @db.Decimal(11, 2)
   shippingPrice Decimal  @db.Decimal(11, 2)
   taxPrice      Decimal  @db.Decimal(11, 2)
@@ -346,9 +381,7 @@ model Order {
 
   paymentMethod String
 
-  // type PaymentResult = { id: string; status: string; emailAddress: string; pricePaid: string; }
-  paymentResult Json? @db.Json
-
+  // Snapshot of the user's order costs.
   itemsPrice    Decimal @db.Decimal(11, 2)
   shippingPrice Decimal @db.Decimal(11, 2)
   taxPrice      Decimal @db.Decimal(11, 2)
@@ -357,10 +390,30 @@ model Order {
   isPaid Boolean   @default(false)
   paidAt DateTime?
 
+  // type PaymentResult = { id: string; status: string; emailAddress: string; pricePaid: string; }
+  paymentResult Json? @db.Json
+
   isDelivered Boolean   @default(false)
   deliveredAt DateTime?
 
-  createdAt  DateTime    @default(now())
+  createdAt DateTime @default(now())
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // ⚠️ Here if we delete a user, then we're also deleting all the orders associated to them.
+  // As a general rule, this kind of cascade makes sense. However, from a business perspective,
+  // deleting an order (especially one that's been paid) is VERY BAD! We often need to keep 
+  // transaction records for several years, so in practice we DO NOT want to delete orders.
+  // This has two crucial implications.
+  //
+  //   1. When users delete their own account, we do not want to hard delete them from the database
+  //      because that would cause all their order data to vanish.
+  //
+  //   2. Similarly, we do not want admins to be able to hard delete a user either.
+  //
+  // ! Currently, both gotchas still exist in the code.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   ///////////////////////////////////////////////////////////////////////////
   //
