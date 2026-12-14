@@ -13,7 +13,7 @@ import { MarkAsDeliveredButton } from './MarkAsDeliveredButton'
 import { Order } from '@/types'
 
 import { createPayPalOrder, approvePayPalOrder } from '@/actions'
-import { StripePayment } from '../StripePayment'
+import { StripeForm } from '../StripeForm'
 
 type OrderDetailsTableProps = {
   order: Omit<Order, 'paymentResult' | 'user'> & {
@@ -220,13 +220,14 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
           {/* Stripe Payment */}
 
           {!isPaid && paymentMethod === 'Stripe' && stripeClientSecret && (
-            <StripePayment
+            <StripeForm
               clientSecret={stripeClientSecret}
-              orderId={order.id}
+              // ❌  orderId={order.id}
+
               // Note: a value like 1.15 can't be represented exactly in binary.
               // When you multiply it by 100 you end up with: 114.99999999999999.
               // The fix: round after multiplying.
-              priceInCents={Math.round(Number(order.totalPrice) * 100)}
+              // ❌  priceInCents={Math.round(Number(order.totalPrice) * 100)}
             />
           )}
 

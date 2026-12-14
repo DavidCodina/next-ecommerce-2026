@@ -5,6 +5,7 @@ import { getServerSessionOrThrow } from '@/server-utils'
 import Stripe from 'stripe'
 
 import { formatId } from '@/utils/formatId'
+import { SERVER_URL } from '@/lib/constants' // * New.....................
 import { Page, PageContainer, Title } from '@/components'
 import { OrderDetailsTable } from './components'
 
@@ -46,60 +47,62 @@ const OrderDetailsPage = async (props: {
   /* ======================
 
   ====================== */
-  // # Should  await stripe.paymentIntents.create() be wrapped in a try/catch?
+  // # Should we use try/catch?
 
   let stripeClientSecret: string | null = null
 
   // Check if is not paid and using stripe
   if (order.paymentMethod === 'Stripe' && !order.isPaid) {
-    // Init stripe instance
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string)
 
     ///////////////////////////////////////////////////////////////////////////
     //
-    // # Todo: store the PaymentIntent id on the order
+    // ⚠️ Create a Checkout Session instead of a PaymentIntent
+    // This way of doing things is now deprecated:
     //
-    //  This is actually problematic!
+    //   const paymentIntent = await stripe.paymentIntents.create({
+    //      amount: Math.round(Number(order.totalPrice) * 100),
+    //      currency: 'usd',
+    //      metadata: { orderId: order.id }
+    //    })
     //
-    // A new PaymentIntent is created on every render
-    // Every page load, refresh, or revalidation creates another PaymentIntent for the same order.
-    // Besides piling up abandoned intents in your Stripe dashboard, there's a real money problem.
-    // If someone opens the order in two tabs and pays in both, two charges succeed. The first marks
-    // the order paid. The second hits CONFLICT in your action, the route returns 200, and the customer
-    // is charged twice with nothing in your system to flag it.
+    //   stripeClientSecret = paymentIntent.client_secret
     //
-    // The fix is to store the PaymentIntent id on the order (e.g. a paymentIntentId column) and reuse it:
-    //
-    // let paymentIntent: Stripe.PaymentIntent
-    //
-    // if (order.paymentIntentId) {
-    //   paymentIntent = await stripe.paymentIntents.retrieve(order.paymentIntentId)
-    // } else {
-    //   paymentIntent = await stripe.paymentIntents.create({
-    //     amount: Math.round(Number(order.totalPrice) * 100),
-    //     currency: 'usd',
-    //     metadata: { orderId: order.id }
-    //   })
-    //   await prisma.order.update({
-    //     where: { id: order.id },
-    //     data: { paymentIntentId: paymentIntent.id }
-    //   })
-    // }
+    // Migration Guide: https://docs.stripe.com/payments/payment-element/migration-ewcs
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    // Create payment intent:
-    // https://docs.stripe.com/api/payment_intents
-    const paymentIntent = await stripe.paymentIntents.create({
-      // Note: a value like 1.15 can't be represented exactly in binary.
-      // When you multiply it by 100 you end up with: 114.99999999999999.
-      // The fix: round after multiplying.
-      amount: Math.round(Number(order.totalPrice) * 100),
-      currency: 'USD',
-      metadata: { orderId: order.id }
+    // Note: a value like 1.15 can't be represented exactly in binary.
+    // When you multiply it by 100 you end up with: 114.99999999999999.
+    // The fix: round after multiplying.
+    const priceInCents = Math.round(Number(order.totalPrice) * 100)
+
+    const checkoutSession = await stripe.checkout.sessions.create({
+      line_items: [
+        {
+          price_data: {
+            currency: 'usd',
+            product_data: { name: `Order ${order.id}` },
+
+            unit_amount: priceInCents
+          },
+          quantity: 1
+        }
+      ],
+      mode: 'payment',
+      ui_mode: 'elements',
+      // Previously passed as confirmParams.return_url in Form.tsx.
+      // Checkout Sessions take it on the server instead.
+      return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-success?session_id={CHECKOUT_SESSION_ID}`,
+      metadata: { orderId: order.id },
+      // Also copy orderId onto the underlying PaymentIntent, so any existing
+      // payment_intent.* webhook handlers that read metadata.orderId keep working.
+      payment_intent_data: {
+        metadata: { orderId: order.id }
+      }
     })
 
-    stripeClientSecret = paymentIntent.client_secret
+    stripeClientSecret = checkoutSession.client_secret
   }
 
   /* ======================
@@ -141,3 +144,36 @@ const OrderDetailsPage = async (props: {
 }
 
 export default OrderDetailsPage
+
+///////////////////////////////////////////////////////////////////////////
+//
+// # Todo: store the PaymentIntent id on the order
+//
+//  This is actually problematic!
+//
+// A new PaymentIntent is created on every render
+// Every page load, refresh, or revalidation creates another PaymentIntent for the same order.
+// Besides piling up abandoned intents in your Stripe dashboard, there's a real money problem.
+// If someone opens the order in two tabs and pays in both, two charges succeed. The first marks
+// the order paid. The second hits CONFLICT in your action, the route returns 200, and the customer
+// is charged twice with nothing in your system to flag it.
+//
+// The fix is to store the PaymentIntent id on the order (e.g. a paymentIntentId column) and reuse it:
+//
+// let paymentIntent: Stripe.PaymentIntent
+//
+// if (order.paymentIntentId) {
+//   paymentIntent = await stripe.paymentIntents.retrieve(order.paymentIntentId)
+// } else {
+//   paymentIntent = await stripe.paymentIntents.create({
+//     amount: Math.round(Number(order.totalPrice) * 100),
+//     currency: 'usd',
+//     metadata: { orderId: order.id }
+//   })
+//   await prisma.order.update({
+//     where: { id: order.id },
+//     data: { paymentIntentId: paymentIntent.id }
+//   })
+// }
+//
+///////////////////////////////////////////////////////////////////////////

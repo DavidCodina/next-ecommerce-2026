@@ -9,7 +9,7 @@ import { Button, Page, PageContainer, Title } from '@/components'
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string)
 
 type Params = Promise<{ id: string }>
-type SearchParams = Promise<{ payment_intent: string }>
+type SearchParams = Promise<{ session_id?: string }>
 
 type PageProps = {
   params: Params
@@ -21,26 +21,9 @@ type PageProps = {
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// Note: The StripeForm's handleSubmit depends on this file's parent directory
-// being stripe-payment-success:
-//
-//   stripe.confirmPayment({
-//     elements,
-//     confirmParams: {
-//       return_url: `${SERVER_URL}/order/${orderId}/stripe-payment-success`
-//     }
-//   })
-//
-// The URL will look something like this:
-//
-//   http://localhost:3000/order/450bae2f-5d68-41ba-b57f-ee89dfa0a175/stripe-payment-success
-//   ?payment_intent=pi_3UkVC42KoYCkp3cr1brbAKri
-//   &payment_intent_client_secret=pi_3UkVC42KoYCkp3cr1brbAKri_secret_98TvpgOh1cH0F5yxeKyOhtuJH&redirect_status=succeeded
-//
 // You should now be able to go to the Stripe website Transactions dashboard here:
 // https://dashboard.stripe.com/acct_1OxEcY2KoYCkp3cr/test/payments
 // to see the transaction record.
-//
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -50,22 +33,34 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   // # Add more validation for searchParams.
 
   const { id } = await props.params
-  const { payment_intent: paymentIntentId } = await props.searchParams
+
+  const { session_id: sessionId } = await props.searchParams
 
   // Fetch order
   const { data: order } = await getOrderById(id)
   if (!order) notFound()
 
-  // Retrieve payment intent
-  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId)
+  // No session id in the URL: nothing to verify, send them back to the order.
+  if (!sessionId) return redirect(`/order/${id}`)
 
-  // Check if payment intent is valid
-  if (paymentIntent.metadata.orderId === null || paymentIntent.metadata.orderId !== order.id.toString()) {
+  // Retrieve checkout session.
+  // retrieve() throws if the id is malformed or doesn't exist (e.g., someone edited the URL).
+  let checkoutSession: Stripe.Checkout.Session
+
+  try {
+    checkoutSession = await stripe.checkout.sessions.retrieve(sessionId)
+  } catch (err) {
+    console.error(err)
+    return notFound()
+  }
+
+  // Check that the session belongs to this order
+  if (!checkoutSession.metadata?.orderId || checkoutSession.metadata.orderId !== order.id.toString()) {
     return notFound()
   }
 
   // Check if payment is successful
-  const isSuccess = paymentIntent.status === 'succeeded'
+  const isSuccess = checkoutSession.status === 'complete' && checkoutSession.payment_status === 'paid'
 
   if (!isSuccess) return redirect(`/order/${id}`)
 

@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   // THIS is the security boundary. constructEvent() computes an HMAC of the
   // RAW request body using your webhook secret and compares it to the
   // signature header. An attacker can't forge a valid signature without the
-  // secret, so they can't fake a "charge.succeeded" event, and they can't
+  // secret, so they can't fake a "checkout.session.completed" event, and they can't
   // tamper with the payload (amount, orderId, etc.) without invalidating it.
   //
   // - We must use req.text() (the raw body). Parsing JSON first and
@@ -74,36 +74,78 @@ export async function POST(req: NextRequest) {
       Event Filtering
   ====================== */
   // Anything past this point is a genuine, untampered Stripe event.
-  // We only act on the one event type we care about. Everything else gets
-  // a 200 so Stripe doesn't keep retrying events we intentionally ignore.
-  // The webhook configurarion on the Stripe dashboard also limits the event
-  // scope to charge.succeeded.
+  //
+  //   - checkout.session.completed: fires when the customer completes checkout.
+  //     For cards, payment_status is 'paid' at this point.
+  //
+  //   - checkout.session.async_payment_succeeded: for delayed payment methods
+  //     (e.g., bank debits), "completed" fires with payment_status 'unpaid' and
+  //     this event follows later once the money actually arrives.
+  //
+  // Everything else gets a 200 so Stripe doesn't keep retrying events we
+  // intentionally ignore.
+  //
+  // ✅ Changed: The webhook configuration on the Stripe dashboard should now list
+  // checkout.session.completed and checkout.session.async_payment_succeeded
+  // (it used to be limited to charge.succeeded).
 
-  if (event.type !== 'charge.succeeded') {
+  // ❌ Removed:
+  // ! if (event.type !== 'charge.succeeded') {
+  // !   return NextResponse.json({
+  // !     message: 'Event ignored (not charge.succeeded).'
+  // !   })
+  // ! }
+  // ! const charge = event.data.object
+
+  // ✅ Changed: new event filter
+  if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') {
     return NextResponse.json({
-      message: 'Event ignored (not charge.succeeded).'
+      message: 'Event ignored (not a checkout.session success event).'
     })
   }
 
-  const charge = event.data.object
+  // ✅ Changed: the event object is now a Checkout Session (was a Charge)
+  const session = event.data.object
+
+  // ✅ Changed: new check. Delayed payment method: the money hasn't arrived yet.
+  // A checkout.session.async_payment_succeeded event will follow.
+  if (session.payment_status !== 'paid') {
+    return NextResponse.json({ message: 'Session not paid yet.' })
+  }
 
   /* ======================
       Extract Order Info
   ====================== */
-  // The orderId comes from charge.metadata. This is trustworthy ONLY
-  // because the event is signed AND because you set the metadata
-  // server-side when creating the PaymentIntent. Never let the client
-  // supply it. Even so, we don't take the metadata on faith: the action
+  // ✅ Changed: The orderId comes from session.metadata (was charge.metadata). This is
+  // trustworthy ONLY because the event is signed AND because you set the metadata
+  // server-side when creating the Checkout Session (was PaymentIntent). Never let the
+  // client supply it. Even so, we don't take the metadata on faith: the action
   // below re-checks the amount and currency against what's in your database.
 
-  const orderId = charge.metadata?.orderId
+  // ❌ Removed: const orderId = charge.metadata?.orderId
+  // ✅ Changed: reads from session.metadata
+  const orderId = session.metadata?.orderId
 
   if (!orderId) {
     // Not one of our orders (or misconfigured). Retrying can't fix this,
     // so acknowledge with 200 and log it.
-    console.error(`charge.succeeded without orderId metadata: ${charge.id}`)
+    // ❌ Removed: console.error(`charge.succeeded without orderId metadata: ${charge.id}`)
+    // ✅ Changed: logs the event type and session id
+    console.error(`${event.type} without orderId metadata: ${session.id}`)
     return NextResponse.json({ message: 'No orderId in metadata.' })
   }
+
+  // ✅ Changed: new guard. amount_total is typed as number | null on a Checkout Session.
+  if (session.amount_total === null) {
+    console.error(`Checkout session ${session.id} has no amount_total.`)
+    return NextResponse.json({ message: 'No amount_total on session.' })
+  }
+  // ! const orderId = charge.metadata?.orderId
+
+  // ! if (!orderId) {
+  // !   console.error(`charge.succeeded without orderId metadata: ${charge.id}`)
+  // !   return NextResponse.json({ message: 'No orderId in metadata.' })
+  // ! }
 
   /* ======================
       Mark Order As Paid
@@ -113,18 +155,29 @@ export async function POST(req: NextRequest) {
   // cheap payment can't be used to mark an expensive order as paid, even
   // if the metadata were somehow pointed at the wrong order.
 
+  // ! The receipt email may come out empty. The handler reads charge.billing_details.email ?? ''.
+  // ! With Checkout, the email is collected by ContactDetailsElement and lives on session.customer_details.email.
+  // ! I'm not sure whether it is also copied to the charge's billing details, so test this.
+  // ! If it isn't, emailAddress will be '' in the stored paymentResult and in the receipt.
+
+  // ✅ Changed: new variable. session.payment_intent is a string id unless expanded.
+  const paymentIntentId =
+    typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
+
   const paymentResult: PaymentResult = {
-    id: charge.id,
+    // Falls back to the session id if there's no PaymentIntent.
+    id: paymentIntentId ?? session.id,
     status: 'COMPLETED',
-    emailAddress: charge.billing_details.email ?? '',
+    // The email is collected by ContactDetailsElement and lives on customer_details
+    emailAddress: session.customer_details?.email ?? '',
     // No need for Math.round() here.
-    pricePaid: (charge.amount / 100).toFixed(2)
+    pricePaid: (session.amount_total / 100).toFixed(2)
   }
 
   const result = await updateOrderToPaid({
     orderId,
-    amountReceivedInCents: charge.amount,
-    currency: charge.currency,
+    amountReceivedInCents: session.amount_total,
+    currency: session.currency ?? '',
     paymentResult: paymentResult
   })
 
@@ -201,6 +254,6 @@ export async function POST(req: NextRequest) {
   //
   ///////////////////////////////////////////////////////////////////////////
 
-  console.error(`Webhook could not apply charge ${charge.id} to order ${orderId}: ${result.message}`)
+  console.error(`Webhook could not apply checkout session ${session.id} to order ${orderId}: ${result.message}`)
   return NextResponse.json({ message: result.message })
 }
