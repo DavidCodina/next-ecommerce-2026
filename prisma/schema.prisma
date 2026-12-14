@@ -167,7 +167,7 @@ model Cart {
   updatedAt     DateTime @updatedAt
   // Initially, the cart may not have a user. This allows the end user to begin adding to a 
   // cart without having logged in or registered yet. 
-  userId        String?  @db.Uuid // * CHANGED
+  userId        String?  @db.Uuid
   user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("carts")
@@ -187,7 +187,7 @@ model Cart {
 //         return user.role.toString()
 //       }
 //     }
-//   },
+//   }
 //
 ///////////////////////////////////////////////////////////////////////////
 

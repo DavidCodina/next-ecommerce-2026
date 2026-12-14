@@ -29,45 +29,42 @@ import type { PaymentResult } from '@/types'
 
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
+
+// ` Task: rename all admin server actions such that 'admin' is prepended.
+// ` Task: Move all admin server actions into src/actions/admin
 //
-// ` Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
+// # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
 //
 // # Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
 //
-// # Task 3A: rename all admin server actions such that 'admin' is prepended.
-// # Task 3B: Move all admin server actions into src/actions/admin
+// # Task 3: Update Stripe Elements Integration to use newer API.
 //
-// # Task 4: Update Stripe Elements Integration to use newer API.
-//
-// # Task 5: Set up local development Stripe webhook logic.
+// # Task 4: Set up local development Stripe webhook logic.
 // # Try Stripe CLI before reaching for ngrok.
 //
-// # Task 6: The PayPal flow also needs a success screen.
+// # Task 5: The PayPal flow also needs a success screen.
 //
-// # Task 7: Add updated at to various Prisma schemas.
+// # Task 6: Add updatedAt to various Prisma schemas.
 //
-// # Task 8: Review problem with Prisma Order schema:
+// # Task 7: Review problem with Prisma Order schema:
 // # user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 //
-// # Task 9: Standardize the uuid format in schema.prisma. (i.e., fix Better Auth schemas).
+// # Task 8: Update forms with TanStack form.
 //
-// # Task 10: Update forms with TanStack form.
+// # Task 9: Create additional nav links for admin pages.
 //
-// # Task 11: Create additional nav links for admin pages.
+// # Task 10: Have a Cron job for orphaned images on UploadThing.
 //
-// # Task 12: Have a Cron job for orphaned images on UploadThing.
+// # Task 11: Have a Cron job for orphaned carts.
 //
-// # Task 13: Have a Cron job for orphaned carts.
-//
-// # Task 14: Potentially have a cron job for orphaned orders.
+// # Task 12: Potentially have a cron job for orphaned orders.
 // # Note in this app the order is created beforehand. However,
 // # I have also seen orders being created in the DB AFTER a
 // # successful payment (e.g., WDS at 2:54:00 - https://www.youtube.com/watch?v=iqrgggs0Qk0)
 //
-// # Task 15: Consider how you would go about changing this app so user's are NOT
+// # Task 13: Consider how you would go about changing this app so user's are NOT
 // # required to sign up just to make a purchase. First outline the current flow,
 // # and then feed it into Claude.
-//
 //
 ///////////////////////////////////////////////////////////////////////////
 
