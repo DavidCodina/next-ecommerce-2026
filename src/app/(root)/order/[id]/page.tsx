@@ -33,7 +33,7 @@ const OrderDetailsPage = async (props: {
   if (!order) notFound()
 
   const session = await getServerSessionOrThrow()
-  const user = session.user
+
   const isAdmin = session?.user.role === 'ADMIN'
   const isOwner = order.userId === session?.user.id
 
@@ -59,12 +59,14 @@ const OrderDetailsPage = async (props: {
       apiVersion: '2026-11-18.endive'
     })
 
-    const stripeCustomerId = user.stripeCustomerId
-      ? user.stripeCustomerId
-      : await getOrCreateStripeCustomer({
-          stripe,
-          user
-        })
+    // session.user.stripeCustomerId can be stale (e.g. the customer was created
+    // earlier in this same auth session), so the helper reads the DB, which is
+    // the source of truth. Although extremely unlikely, it's also possible that
+    // the stripeCustomerId could change. It's best to just do a DB check every time.
+    const stripeCustomerId = await getOrCreateStripeCustomer({
+      stripe,
+      userId: session.user.id
+    })
 
     ///////////////////////////////////////////////////////////////////////////
     //

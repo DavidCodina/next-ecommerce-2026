@@ -1,20 +1,18 @@
 import 'server-only'
 import { prisma } from '@/lib/db/prisma'
-
 import Stripe from 'stripe'
-
-// import { codes, serializeData } from '@/utils'
-// import { getServerSession } from '@/server-utils'
 
 type GetOrCreateStripeCustomerInput = {
   stripe: Stripe
-  user: { id: string; name: string; email: string; stripeCustomerId?: string | null }
+  userId: string
 }
+
+// # I don't love that this throws and that it has no try/catch.
+// # However, it may be the best approach. Revisit this later.
 
 /* ========================================================================
 
 ======================================================================== */
-
 ///////////////////////////////////////////////////////////////////////////
 //
 // Since the checkout flow currently necessitates that the user be authenticated
@@ -31,12 +29,19 @@ type GetOrCreateStripeCustomerInput = {
 ///////////////////////////////////////////////////////////////////////////
 
 /** Creates a stripe customer if user.stripeCustomerId not found. Returns the id - NOT the full customer object. */
-export const getOrCreateStripeCustomer = async ({ stripe, user }: GetOrCreateStripeCustomerInput) => {
-  if (user.stripeCustomerId) {
-    return user.stripeCustomerId
+export const getOrCreateStripeCustomer = async ({ stripe, userId }: GetOrCreateStripeCustomerInput) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, stripeCustomerId: true }
+  })
+
+  if (!user) {
+    throw new Error(`Cannot create Stripe customer: user ${userId} not found`)
   }
 
-  // # Do we need try/catch here?
+  if (user.stripeCustomerId && typeof user.stripeCustomerId === 'string') {
+    return user.stripeCustomerId
+  }
 
   const customer = await stripe.customers.create(
     {
