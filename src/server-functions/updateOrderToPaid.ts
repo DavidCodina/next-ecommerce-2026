@@ -37,30 +37,27 @@ import type { PaymentResult } from '@/types'
 //
 // # Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
 //
-// # Task 3: Set up local development Stripe webhook logic.
-// # Try Stripe CLI before reaching for ngrok.
+// # Task 3: The PayPal flow also needs a success screen.
 //
-// # Task 4: The PayPal flow also needs a success screen.
+// # Task 4: Add updatedAt to various Prisma schemas.
 //
-// # Task 5: Add updatedAt to various Prisma schemas.
-//
-// # Task 6: Review problem with Prisma Order schema:
+// # Task 5: Review problem with Prisma Order schema:
 // # user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 //
-// # Task 7: Update forms with TanStack form.
+// # Task 6: Update forms with TanStack form.
 //
-// # Task 8: Create additional nav links for admin pages.
+// # Task 7: Create additional nav links for admin pages.
 //
-// # Task 9: Have a Cron job for orphaned images on UploadThing.
+// # Task 8: Have a Cron job for orphaned images on UploadThing.
 //
-// # Task 10: Have a Cron job for orphaned carts.
+// # Task 9: Have a Cron job for orphaned carts.
 //
-// # Task 11: Potentially have a cron job for orphaned orders.
+// # Task 10: Potentially have a cron job for orphaned orders.
 // # Note in this app the order is created beforehand. However,
 // # I have also seen orders being created in the DB AFTER a
 // # successful payment (e.g., WDS at 2:54:00 - https://www.youtube.com/watch?v=iqrgggs0Qk0)
 //
-// # Task 12: Consider how you would go about changing this app so user's are NOT
+// # Task 11: Consider how you would go about changing this app so user's are NOT
 // # required to sign up just to make a purchase. First outline the current flow,
 // # and then feed it into Claude.
 //

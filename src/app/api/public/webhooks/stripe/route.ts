@@ -15,6 +15,36 @@ import type { PaymentResult, ShippingAddress } from '@/types'
 // ! Check the setting in your Stripe Dashboard. If it's on, either turn it off or make
 // ! the amount check handle it. I haven't confirmed exactly how Stripe reports those fields in that case.
 
+///////////////////////////////////////////////////////////////////////////
+//
+// Test Webhooks Locally:
+//
+//   https://docs.stripe.com/stripe-apps/events#test-locally
+//   https://docs.stripe.com/cli
+//
+// Getting Webhook working locally:// Use the Stripe CLI local listener. It's the easiest option, it doesn't need ngrok,
+// and it runs alongside the Vercel endpoint without conflict.
+//
+// The Vercel endpoint is a webhook destination registered in the Dashboard. Stripe calls it from the cloud.
+// The CLI listener is separate: it opens a connection from your machine to Stripe and forwards events to localhost.
+// It doesn't touch your dashboard destinations at all. So when a checkout completes, Stripe will deliver to Vercel
+// (if that session was created against your sandbox) and also stream to your CLI.
+//
+// See also WDS at -11:24
+// https://master.dev/tutorials/webdevsimplified/stripe-basic-setup/
+//
+//   sudo npm i -g @stripe/cli@latest
+//
+// Then in a separate Terminal do:
+//
+//   stripe login
+//
+//   # stripe listen opens the connection and forwards events to your app.
+//
+//   stripe listen --forward-to localhost:3000/api/public/webhooks/stripe --events checkout.session.completed,checkout.session.async_payment_succeeded
+//
+///////////////////////////////////////////////////////////////////////////
+
 /* ========================================================================
 
 ======================================================================== */
