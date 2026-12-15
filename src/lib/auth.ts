@@ -124,6 +124,11 @@ export const auth = betterAuth({
         type: 'string',
         input: false,
         required: false
+      },
+      stripeCustomerId: {
+        type: 'string',
+        input: false,
+        required: false
       }
     }
   },

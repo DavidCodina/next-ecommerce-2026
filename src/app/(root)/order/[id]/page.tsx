@@ -8,6 +8,7 @@ import { formatId } from '@/utils/formatId'
 import { SERVER_URL } from '@/lib/constants'
 import { Page, PageContainer, Title } from '@/components'
 import { OrderDetailsTable } from './components'
+import { getOrCreateStripeCustomer } from './getOrCreateStripeCustomer'
 
 export const metadata: Metadata = {
   title: 'Order Details'
@@ -33,7 +34,6 @@ const OrderDetailsPage = async (props: {
 
   const session = await getServerSessionOrThrow()
   const user = session.user
-
   const isAdmin = session?.user.role === 'ADMIN'
   const isOwner = order.userId === session?.user.id
 
@@ -50,8 +50,6 @@ const OrderDetailsPage = async (props: {
     stripeCheckoutSession 
   ====================== */
   // # Should we use try/catch?
-  // # WDS also adds customer info. See here at: -25:20
-  // # https://master.dev/tutorials/webdevsimplified/stripe-basic-setup/
 
   let stripeClientSecret: string | null = null
 
@@ -60,6 +58,13 @@ const OrderDetailsPage = async (props: {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
       apiVersion: '2026-11-18.endive'
     })
+
+    const stripeCustomerId = user.stripeCustomerId
+      ? user.stripeCustomerId
+      : await getOrCreateStripeCustomer({
+          stripe,
+          user
+        })
 
     ///////////////////////////////////////////////////////////////////////////
     //
@@ -163,16 +168,8 @@ const OrderDetailsPage = async (props: {
     // #   throw new Error('Invalid order total')
     // # }
 
-    const customer = await stripe.customers.create({
-      name: user.name,
-      email: user.email,
-      metadata: {
-        userId: user.id
-      }
-    })
-
     const stripeCheckoutSession = await stripe.checkout.sessions.create({
-      customer: customer.id,
+      customer: stripeCustomerId,
       line_items: [
         {
           price_data: {
