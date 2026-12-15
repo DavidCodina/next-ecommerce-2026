@@ -50,7 +50,9 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   let checkoutSession: Stripe.Checkout.Session
 
   try {
-    checkoutSession = await stripe.checkout.sessions.retrieve(sessionId)
+    checkoutSession = await stripe.checkout.sessions.retrieve(sessionId, {
+      // expand: ["line_items"]
+    })
   } catch (err) {
     console.error(err)
     return notFound()
@@ -63,6 +65,7 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
 
   // Check if payment is successful
   const isSuccess = checkoutSession.status === 'complete' && checkoutSession.payment_status === 'paid'
+  // # Could also run a toast here indicating that !isSuccess.
 
   if (!isSuccess) return redirect(`/order/${id}`)
 

@@ -7,9 +7,6 @@ type GetOrCreateStripeCustomerInput = {
   userId: string
 }
 
-// # I don't love that this throws and that it has no try/catch.
-// # However, it may be the best approach. Revisit this later.
-
 /* ========================================================================
 
 ======================================================================== */
@@ -21,8 +18,8 @@ type GetOrCreateStripeCustomerInput = {
 //
 //   https://master.dev/tutorials/webdevsimplified/stripe-basic-setup/
 //
-// However, we don't want to create a new customer every time.
-// To avoid this, we save the stripeCustomerId to the user in the DB.
+// However, we don't want to create a new customer EVERY time.
+// To avoid this, we save the stripeCustomerId to the user record in the DB.
 // Then either return the existing user.stripeCustomerId, or create a new
 // stripe customer and update the user in the database.
 //
@@ -47,6 +44,8 @@ export const getOrCreateStripeCustomer = async ({ stripe, userId }: GetOrCreateS
     {
       name: user.name,
       email: user.email,
+      // This matters because user.name and user.email
+      // could change, but user.id is always stable.
       metadata: { userId: user.id }
     },
     // Guards against duplicates from double-renders / concurrent requests
