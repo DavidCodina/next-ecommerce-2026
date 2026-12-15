@@ -39,8 +39,6 @@ export const Form = () => {
     try {
       const result = await checkout.confirm()
 
-      // The docs show both `error` and `errors` in different examples,
-      // so verify the exact shape against your installed types.
       if (result.type === 'error') {
         console.error(result.error)
         setErrorMessage(result.error.message ?? 'An unknown error occurred.')

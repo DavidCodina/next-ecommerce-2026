@@ -32,6 +32,8 @@ const OrderDetailsPage = async (props: {
   if (!order) notFound()
 
   const session = await getServerSessionOrThrow()
+  const user = session.user
+
   const isAdmin = session?.user.role === 'ADMIN'
   const isOwner = order.userId === session?.user.id
 
@@ -45,15 +47,19 @@ const OrderDetailsPage = async (props: {
   const _shippingAddress = order.shippingAddress
 
   /* ======================
-
+    stripeCheckoutSession 
   ====================== */
   // # Should we use try/catch?
+  // # WDS also adds customer info. See here at: -25:20
+  // # https://master.dev/tutorials/webdevsimplified/stripe-basic-setup/
 
   let stripeClientSecret: string | null = null
 
   // Check if is not paid and using stripe
   if (order.paymentMethod === 'Stripe' && !order.isPaid) {
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string)
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
+      apiVersion: '2026-11-18.endive'
+    })
 
     ///////////////////////////////////////////////////////////////////////////
     //
@@ -118,6 +124,10 @@ const OrderDetailsPage = async (props: {
     // guide says each Checkout Session generates a PaymentIntent upon confirmation,
     // which is when your customer clicks Purchase.
     //
+    ///////////////////////////////////////////////////////////////////////////
+
+    ///////////////////////////////////////////////////////////////////////////
+    //
     // ! The underlying problem hasn't gone away
     // ! The Dashboard clutter was a symptom. Your page.tsx still creates a new Checkout Session
     // ! on every load, so the issue from that earlier conversation is hidden but not fixed:
@@ -129,39 +139,90 @@ const OrderDetailsPage = async (props: {
     //
     // ! It's the same double-charge scenario as before, just no longer visible as incomplete rows.
     //
+    // Be careful creating the session during page render.
+    // This is the biggest one. Creating a session inside a server component means every render
+    // (refresh, revisit, prefetch, or React re-render) can create a new session, which is a write
+    // with side effects. Better options:
+    //
+    //   - Store stripeCheckoutSessionId on the order. On visit, retrieve it and reuse it if status === 'open'. Create a new one only if it's missing or expired.
+    //   - Or move creation into a Server Action or route handler triggered by user intent.
+    //   - At minimum, pass an idempotency key so repeated calls return the same session.
+    //
     ///////////////////////////////////////////////////////////////////////////
 
     // Note: a value like 1.15 can't be represented exactly in binary.
     // When you multiply it by 100 you end up with: 114.99999999999999.
     // The fix: round after multiplying.
-    const priceInCents = Math.round(Number(order.totalPrice) * 100)
 
-    const checkoutSession = await stripe.checkout.sessions.create({
+    // # Since this is such a crucial point in the flow, we could
+    // # double-check totalPrice
+
+    const priceInCents = Math.round(Number(order.totalPrice) * 100)
+    // # For example: (Stripe's minimum charge for USD is 50 cents.)
+    // # if (!Number.isInteger(priceInCents) || priceInCents < 50) {
+    // #   throw new Error('Invalid order total')
+    // # }
+
+    const customer = await stripe.customers.create({
+      name: user.name,
+      email: user.email,
+      metadata: {
+        userId: user.id
+      }
+    })
+
+    const stripeCheckoutSession = await stripe.checkout.sessions.create({
+      customer: customer.id,
       line_items: [
         {
           price_data: {
             currency: 'usd',
-            product_data: { name: `Order ${order.id}` },
+            product_data: {
+              name: `Order ${order.id}`
+              // description: ''
+            },
 
             unit_amount: priceInCents
           },
+          // A single line item carrying the order total, with quantity: 1, is a standard
+          // pattern when your own database is the source of truth for pricing, and the
+          // price should awlays come from the server rather than the client. The tradeoff
+          // is that Stripe's dashboard and receipts won't show itemized products. If you
+          // want that, you can map your order items to line_items. If you don't, it's fine.
           quantity: 1
         }
       ],
       mode: 'payment',
       ui_mode: 'elements',
-      // Previously passed as confirmParams.return_url in Form.tsx.
-      // Checkout Sessions take it on the server instead.
+
       return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-success?session_id={CHECKOUT_SESSION_ID}`,
+
+      ///////////////////////////////////////////////////////////////////////////
+      //
+      // You don't need success_url or cancel_url. With ui_mode: 'elements', the customer never leaves your
+      // site to pay, so those two URLs don't apply. They're for hosted Checkout (the Stripe-hosted page),
+      // where the customer is sent away and needs somewhere to come back to.
+      //
+      //   cancel_url: '',
+      //   success_url: '',
+      //
+      ///////////////////////////////////////////////////////////////////////////
+
+      client_reference_id: order.id,
       metadata: { orderId: order.id },
       // Also copy orderId onto the underlying PaymentIntent, so any existing
       // payment_intent.* webhook handlers that read metadata.orderId keep working.
       payment_intent_data: {
+        description: `Order ${order.id}`,
         metadata: { orderId: order.id }
       }
+
+      // Sessions last 24 hours by default. If you hold inventory or the order
+      // is time-sensitive, shorten it (the minimum is 30 minutes):
+      // expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
     })
 
-    stripeClientSecret = checkoutSession.client_secret
+    stripeClientSecret = stripeCheckoutSession.client_secret
   }
 
   /* ======================
