@@ -218,7 +218,7 @@ export type PaymentResult = {
   //
   // Note: 'PENDING' is used in the case of Stripe with delayed payment methods such that:
   //
-  //   event.type === 'checkout.session.completed' && session.payment_status !== 'paid'
+  //   session.payment_status === 'unpaid' && event.type !== 'checkout.session.async_payment_failed'
   //
   ///////////////////////////////////////////////////////////////////////////
   status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | string

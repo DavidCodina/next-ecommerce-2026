@@ -198,10 +198,11 @@ export async function POST(req: NextRequest) {
         select: { paymentResult: true }
       })
 
-      // ✅ A missing order needs a human, not a retry
+      // A missing order needs a human, not a retry.
       if (!order) {
         console.error(`Stripe Webhook: Order ${orderId} not found for session ${session.id}.`)
-        // # Shouldn't we include { status: 500 } here?
+        // Do not add { status: 500 } here? That tells Stripe to retry,
+        // and retrying won't bring back a missing order.
         return NextResponse.json({ message: 'Order not found.' })
       }
 
@@ -268,7 +269,7 @@ export async function POST(req: NextRequest) {
     //   4. That passes both of the checks, and the order gets fulfilled.
     //
     ///////////////////////////////////////////////////////////////////////////
-    return NextResponse.json({ message: `Payment ${status.toLowerCase()}.` })
+    return NextResponse.json({ message: `Payment ${status.toLowerCase()}.` }) // ✅
   }
 
   /* ======================

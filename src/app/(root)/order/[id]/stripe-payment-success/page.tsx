@@ -31,6 +31,7 @@ type PageProps = {
 
 export const instant = false
 
+// # Update name here to PageStripePaymentStatus
 const PageStripePaymentSuccess = async (props: PageProps) => {
   // # Add more validation for searchParams.
 
@@ -104,6 +105,9 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   //
   // This fixes the immediate problem here. However, the order/[id] page ALSO
   // needs to know about pending payments.
+  //
+  // # Show the "processing" message instead of redirecting when the session
+  // # is complete but unpaid, and check for a saved 'FAILED' status.
   //
   //
   ///////////////////////////////////////////////////////////////////////////

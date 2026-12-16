@@ -54,7 +54,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
     isPaid,
     paidAt,
     deliveredAt,
-    paymentResult
+    paymentResult: _paymentResult
   } = order
 
   /* ======================
@@ -105,6 +105,10 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
 
           {/* 
           ! This is too limited. It needs to also account for 
+          ! hide the Stripe form when the status is 'PENDING', 
+          ! Don't create a new Checkout Session for that order on the server.
+
+          # Manually change DB order to "PENDING" and check UI here.
           */}
           {isPaid && paidAt !== null ? (
             <Badge className='ml-auto flex' variant='secondary'>
