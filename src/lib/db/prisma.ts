@@ -2,7 +2,7 @@ import 'dotenv/config'
 
 import { PrismaClient /* , Prisma */ } from '@/generated/prisma/client'
 import { PrismaNeon } from '@prisma/adapter-neon'
-import type { CartItem, UserAddress, ShippingAddress, PaymentResult } from '@/types'
+import type { CartItem, UserAddress, ShippingAddress, PaymentStatus } from '@/types'
 
 const DATABASE_URL = process.env.DATABASE_URL
 
@@ -282,10 +282,10 @@ const createExtendedPrismaClient = () => {
           }
         },
 
-        paymentResult: {
-          needs: { paymentResult: true },
+        paymentStatus: {
+          needs: { paymentStatus: true },
           compute(order) {
-            return order.paymentResult as PaymentResult | null
+            return order.paymentStatus as PaymentStatus
           }
         },
 

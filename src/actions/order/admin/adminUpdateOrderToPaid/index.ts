@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db/prisma'
 import { codes } from '@/utils'
 import { getServerSession } from '@/server-utils'
 // #  import { z } from 'zod'
-import type { PaymentResult } from '@/types'
+import type { PaymentStatus } from '@/types'
 
 // The shared, server-only function, also used by the Stripe
 // webhook and approvePayPalOrder() server action..
@@ -28,12 +28,12 @@ type UpdateOrderNonNullableData = NonNullable<UpdatedOrderData>
 
 export async function adminUpdateOrderToPaid({
   orderId,
-  paymentResult
+  paymentStatus
 }: {
   orderId: string
-  paymentResult?: PaymentResult
+  paymentStatus?: PaymentStatus
 }) {
-  // # Validate orderId, maybe paymentResult
+  // # Validate orderId, maybe paymentStatus
 
   try {
     /* ======================
@@ -122,7 +122,7 @@ export async function adminUpdateOrderToPaid({
       orderId,
       amountReceivedInCents: Math.round(Number(order.totalPrice) * 100),
       currency: 'usd',
-      paymentResult
+      paymentStatus
     })
 
     // If updateOrderToPaid() was unsuccessful for any reason,

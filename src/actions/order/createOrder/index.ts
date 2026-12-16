@@ -11,6 +11,8 @@ import { PAYMENT_METHODS } from '@/lib/constants'
 import { getMyCart } from '@/server-functions'
 import { CurrencySchema } from '@/lib/validators'
 
+import type { PaymentStatus } from '@/types'
+
 const ShippingAddressSchema = z.object({
   fullName: z.string().min(3, 'Name must be at least 3 characters'),
   streetAddress: z.string().min(3, 'Address must be at least 3 characters'),
@@ -21,7 +23,7 @@ const ShippingAddressSchema = z.object({
   lng: z.number().optional()
 })
 
-const InsertOrderSchema = z.object({
+const CreateOrderSchema = z.object({
   userId: z.string().min(1, 'User is required'),
   itemsPrice: CurrencySchema,
   shippingPrice: CurrencySchema,
@@ -41,6 +43,7 @@ const InsertOrderSchema = z.object({
 // # Test this by manually deleting paymentMethod, address, etc.
 // # after navigating to '/place-order'
 
+// Called by CreateOrderButton.
 export const createOrder = async () => {
   try {
     const session = await getServerSession()
@@ -101,7 +104,7 @@ export const createOrder = async () => {
       data: zodData,
       error: zodError,
       success: zodSuccess
-    } = InsertOrderSchema.safeParse({
+    } = CreateOrderSchema.safeParse({
       userId: userId,
       shippingAddress: userAddress,
       paymentMethod: userPaymentMethod,
@@ -185,9 +188,25 @@ export const createOrder = async () => {
     //
     ///////////////////////////////////////////////////////////////////////////
 
+    const paymentStatus: PaymentStatus = {
+      // createPayPalOrder server action later updates this to paypalOrder.id || '',
+      // then in approvePayPalOrder it updates it to captureData.id
+
+      // Stripe webhook updates it to: paymentId (i.e., paymentIntentId ?? session.id)
+      id: '',
+      status: 'CREATED',
+      emailAddress: session.user.email ?? '',
+      pricePaid: '0.00'
+    }
+
     const order = await prisma.$transaction(async (tx) => {
       // Create order
-      const createdOrder = await tx.order.create({ data: zodData })
+      const createdOrder = await tx.order.create({
+        data: {
+          ...zodData,
+          paymentStatus
+        }
+      })
 
       // Brad Traversy did this, but we can use createMany() instead.
       // for (const item of cart.items) {

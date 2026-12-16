@@ -82,9 +82,9 @@ PurchaseReceiptEmail.PreviewProps = {
     deliveredAt: '2026-12-11 19:01:37.753',
     isPaid: true,
     paidAt: '2026-12-11 19:01:37.753',
-    paymentResult: {
+    paymentStatus: {
       id: '123',
-      status: 'succeeded',
+      status: 'COMPLETED',
       pricePaid: '120.00',
       emailAddress: 'test@example.com'
     }

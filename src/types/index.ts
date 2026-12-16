@@ -173,31 +173,8 @@ export type OrderItem = {
   qty: number
 }
 
-export type Order = {
-  id: string
-  userId: string
-  shippingAddress: ShippingAddress
-  paymentMethod: string
-  paymentResult?: PaymentResult | null
-  itemsPrice: string
-  shippingPrice: string
-  taxPrice: string
-  totalPrice: string
-
-  isPaid: boolean
-  paidAt: string | null
-
-  isDelivered: boolean
-  deliveredAt: string | null
-
-  createdAt: string
-  // This is only included when we tell Prisma to include it.
-  user?: User
-  // This is only included when we tell Prisma to include it.
-  orderItems?: OrderItem[]
-}
-
-export type PaymentResult = {
+/** The part of the order record that in indicates the status of the payment. */
+export type PaymentStatus = {
   id: string
   ///////////////////////////////////////////////////////////////////////////
   //
@@ -224,6 +201,30 @@ export type PaymentResult = {
   status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | string
   emailAddress: string
   pricePaid: string
+}
+
+export type Order = {
+  id: string
+  userId: string
+  shippingAddress: ShippingAddress
+  paymentMethod: string
+  paymentStatus: PaymentStatus
+  itemsPrice: string
+  shippingPrice: string
+  taxPrice: string
+  totalPrice: string
+
+  isPaid: boolean
+  paidAt: string | null
+
+  isDelivered: boolean
+  deliveredAt: string | null
+
+  createdAt: string
+  // This is only included when we tell Prisma to include it.
+  user?: User
+  // This is only included when we tell Prisma to include it.
+  orderItems?: OrderItem[]
 }
 
 export type Review = {

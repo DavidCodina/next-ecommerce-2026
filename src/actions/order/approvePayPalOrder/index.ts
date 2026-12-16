@@ -9,7 +9,7 @@ import { getServerSession } from '@/server-utils'
 import { updateOrderToPaid } from '@/server-functions'
 import { sendPurchaseReceipt } from '@/lib/email'
 
-import type { PaymentResult, ShippingAddress } from '@/types'
+import type { PaymentStatus, ShippingAddress } from '@/types'
 
 /* ========================================================================
 
@@ -41,7 +41,7 @@ import type { PaymentResult, ShippingAddress } from '@/types'
 //   1. Authentication + ownership: only the order's owner can pay for it.
 //
 //   2. Binding BEFORE capture: data.orderID must be the PayPal order we
-//      created for THIS order (stored in order.paymentResult.id by
+//      created for THIS order (stored in order.paymentStatus.id by
 //      createPayPalOrder). Otherwise a caller could make us capture some
 //      other PayPal order.
 //
@@ -116,7 +116,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     // client, so we only capture the PayPal order that createPayPalOrder
     // created for this exact order.
 
-    if (!order.paymentResult || order.paymentResult.id !== data.orderID) {
+    if (!order.paymentStatus || order.paymentStatus.id !== data.orderID) {
       return {
         code: codes.BAD_REQUEST,
         data: null,
@@ -163,10 +163,10 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
       console.warn('paypal.capturePayment() succeeded, but pricePaid was not a string.')
     }
 
-    const paymentResult: PaymentResult = {
+    const paymentStatus: PaymentStatus = {
       id: captureData.id,
       status: captureData.status,
-      emailAddress: captureData.payer?.email_address ?? '',
+      emailAddress: captureData.payer?.email_address ?? session.user.email,
       ///////////////////////////////////////////////////////////////////////////
       //
       // Note: The PAYPAL_ORDER type was generated from the official spec:
@@ -196,7 +196,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
       orderId,
       amountReceivedInCents: Math.round(Number(capture.amount?.value) * 100),
       currency: String(capture.amount?.currency_code),
-      paymentResult: paymentResult
+      paymentStatus: paymentStatus
     })
 
     /* ======================
@@ -214,7 +214,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
             order: {
               ...updatedOrder,
               shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
-              paymentResult: updatedOrder.paymentResult as PaymentResult
+              paymentStatus: updatedOrder.paymentStatus
             }
           })
         } catch (err) {

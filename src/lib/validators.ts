@@ -344,18 +344,6 @@ export const _insertOrderItemSchema = z.object({
 /* ======================
 
 ====================== */
-// Schema for the PayPal paymentResult
-
-export const _paymentResultSchema = z.object({
-  id: z.string(),
-  status: z.string(),
-  emailAddress: z.string(),
-  pricePaid: z.string()
-})
-
-/* ======================
-
-====================== */
 // Schema for inserting order
 
 // ! export const _insertOrderSchema = z.object({

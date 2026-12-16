@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db/prisma'
 import { codes } from '@/utils'
 import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
-import type { PaymentResult } from '@/types'
+import type { PaymentStatus } from '@/types'
 
 /* ========================================================================
 
@@ -22,11 +22,11 @@ import type { PaymentResult } from '@/types'
 //   2. The amount sent to PayPal is built from order.totalPrice loaded from
 //      OUR database. Nothing about the price comes from the client.
 //
-//   3. The PayPal order id is saved in order.paymentResult.id. This is what
+//   3. The PayPal order id is saved in order.paymentStatus.id. This is what
 //      approvePayPalOrder checks BEFORE capturing, so only the PayPal order
 //      created here can ever be captured for this order.
 //
-//   4. A paid order is never touched. Overwriting paymentResult on a paid
+//   4. A paid order is never touched. Overwriting paymentStatus on a paid
 //      order would destroy the real payment record.
 //
 ///////////////////////////////////////////////////////////////////////////
@@ -85,7 +85,7 @@ export async function createPayPalOrder(orderId: string) {
     /* ======================
          Order State
     ====================== */
-    // A paid order's paymentResult holds the real payment record. Creating a
+    // A paid order's paymentStatus holds the real payment record. Creating a
     // new PayPal order would overwrite it, so refuse.
 
     if (order.isPaid) {
@@ -135,7 +135,7 @@ export async function createPayPalOrder(orderId: string) {
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    const paymentResut: PaymentResult = {
+    const paymentStatus: PaymentStatus = {
       // Note: The PAYPAL_ORDER type was generated from the official spec:
       // https://developer.paypal.com/api/orders/v2/schema.yaml
       // There, the id type is optional. However, it's highly unlikely that
@@ -143,7 +143,7 @@ export async function createPayPalOrder(orderId: string) {
       // to appease TypeScript with || ''. Other options include erroring out
       // and/or logging to Sentry.
       id: paypalOrder.id || '',
-      emailAddress: '',
+      emailAddress: session.user.email,
       // PayPal later marks this as "COMPLETED" through the logic in the
       // approvePayPalOrder() server action - status: captureData.status.
       // Similarly, the Stripe webhook API endpoint explicitly sets status: 'COMPLETED'.
@@ -159,7 +159,7 @@ export async function createPayPalOrder(orderId: string) {
     const { count } = await prisma.order.updateMany({
       where: { id: orderId, isPaid: false },
       data: {
-        paymentResult: paymentResut
+        paymentStatus: paymentStatus
       }
     })
 

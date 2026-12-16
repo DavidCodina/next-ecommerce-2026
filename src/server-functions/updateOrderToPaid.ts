@@ -23,7 +23,7 @@ import 'server-only'
 import { prisma } from '@/lib/db/prisma'
 import { CustomError, codes, serializeData } from '@/utils'
 
-import type { PaymentResult } from '@/types'
+import type { PaymentStatus } from '@/types'
 
 /* ========================================================================
 
@@ -65,12 +65,15 @@ import type { PaymentResult } from '@/types'
 
 export async function updateOrderToPaid({
   orderId,
-  paymentResult,
+  paymentStatus,
   amountReceivedInCents,
   currency
 }: {
   orderId: string
-  paymentResult?: PaymentResult
+  // When the Stripe webhook or approvePayPalOrder() server action calls
+  // updateOrderToPaid(), they pass in paymentStatus. However, it's currently
+  // optional for the adminUpdateOrderToPaid() server action.
+  paymentStatus?: PaymentStatus
   amountReceivedInCents: number
   currency: string
 }) {
@@ -116,9 +119,9 @@ export async function updateOrderToPaid({
       ///////////////////////////////////////////////////////////////////////////
 
       if (order.isPaid) {
-        const existing = order.paymentResult
+        const existing = order.paymentStatus
 
-        if (existing?.id !== paymentResult?.id) {
+        if (existing?.id !== paymentStatus?.id) {
           ///////////////////////////////////////////////////////////////////////////
           //
           // Leave this in for production. These are server-side logs, so nothing reaches the browser,
@@ -132,7 +135,7 @@ export async function updateOrderToPaid({
           ///////////////////////////////////////////////////////////////////////////
           console.error(
             `Possible double charge: order ${orderId} was already paid by ` +
-              `${existing?.id}, but charge ${paymentResult?.id} also succeeded. ` +
+              `${existing?.id}, but charge ${paymentStatus?.id} also succeeded. ` +
               `This needs a refund.`
           )
         }
@@ -194,7 +197,8 @@ export async function updateOrderToPaid({
         data: {
           isPaid: true,
           paidAt: new Date(),
-          paymentResult
+          // Note: By default, Prisma treats undefined as "not provided".
+          paymentStatus
         }
       })
 

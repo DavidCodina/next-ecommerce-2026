@@ -212,8 +212,7 @@ model Order {
   isPaid Boolean   @default(false)
   paidAt DateTime?
 
-  // type PaymentResult = { id: string; status: string; emailAddress: string; pricePaid: string; }
-  paymentResult Json? @db.Json
+  paymentStatus Json @db.Json // ❌ paymentResult Json? @db.Json
 
   isDelivered Boolean   @default(false)
   deliveredAt DateTime?
@@ -241,24 +240,6 @@ model Order {
   //
   // Note: there are no orderItems in the actual order record itself.
   // This is the normal/textbook pattern, and it’s what you'd find in nearly every eCommerce system.
-  //
-  //   {
-  //     createdAt: "2026-11-16T19:30:25.230Z",
-  //     deliveredAt: null,
-  //     id:  "c02122a7-3bac-4f08-84ad-083840b30038",
-  //     isDelivered: false,
-  //     isPaid: false,
-  //     itemsPrice: "145.89",
-  //     paidAt: null,
-  //     paymentMethod: "PayPal",
-  //     paymentResult: null,
-  //     shippingAddress: {fullName: 'David Codina', streetAddress: '123 Main ST', city: 'Georgetown', postalCode: '80444', country: 'USA'},
-  //     shippingPrice: "0",
-  //     taxPrice: "21.88",
-  //     totalPrice: "167.77",
-  //     userId : "sDpfXUv00RJ2t7QfBQfBfnliSkyDz1D9"
-  //   }
-  //
   // Instead, order items live in their own table.
   //
   /////////////////////////
@@ -277,7 +258,7 @@ model Order {
   //
   //     - Flexibility: an order can have 1 item or 200 without any schema changes.
   //
-  // Note that shippingAddress and paymentResult are JSON columns in the schema. That’s fine because 
+  // Note that shippingAddress and paymentStatus are JSON columns in the schema. That’s fine because 
   // they're opaque snapshots you rarely query into. Line items are different since you’ll want to report on them.
   //
   /////////////////////////
@@ -450,7 +431,15 @@ model User {
   // with a specific value.
   // In Postgres, Json maps to jsonb by default, but why not just  use that?
   // type JsonValue = string | number | boolean | JsonObject | JsonArray | null
-  address       Json?    @db.Json // @db.Json may be redundant when using Postgres.
+
+  // # Rather than having a potential null address, it might be better to
+  // # have an object with empty '' values. That would certainly make it easier
+  // # to deal with when it comes to TypeScript.
+  address Json? @db.Json // @db.Json may be redundant when using Postgres.
+
+  // # This one is kind of weird. See how it's used in the application code.
+  // # I think it's only used as a preferredPaymentMethod. If so, then perhaps we
+  // # should change the naming convention for maximum semantic clarity.
   paymentMethod String?
   cart          Cart[]
   orders        Order[]

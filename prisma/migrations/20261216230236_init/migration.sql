@@ -49,7 +49,7 @@ CREATE TABLE "orders" (
     "totalPrice" DECIMAL(11,2) NOT NULL,
     "isPaid" BOOLEAN NOT NULL DEFAULT false,
     "paidAt" TIMESTAMP(3),
-    "paymentResult" JSON,
+    "paymentStatus" JSON NOT NULL,
     "isDelivered" BOOLEAN NOT NULL DEFAULT false,
     "deliveredAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -97,6 +97,7 @@ CREATE TABLE "users" (
     "role" "Role" NOT NULL DEFAULT 'USER',
     "address" JSON,
     "paymentMethod" TEXT,
+    "stripeCustomerId" TEXT,
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
 );

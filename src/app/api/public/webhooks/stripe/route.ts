@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db/prisma'
 import { updateOrderToPaid } from '@/server-functions'
 import { codes } from '@/utils'
 import { sendPurchaseReceipt } from '@/lib/email'
-import type { PaymentResult, ShippingAddress } from '@/types'
+import type { PaymentStatus, ShippingAddress } from '@/types'
 
 // ! Adaptive Pricing is still untested. Your test almost certainly paid in USD from the US,
 // ! so amount_total and currency matched your order. If Adaptive Pricing is enabled on your
@@ -43,6 +43,11 @@ import type { PaymentResult, ShippingAddress } from '@/types'
 //   # stripe listen opens the connection and forwards events to your app.
 //
 //   stripe listen --forward-to localhost:3000/api/public/webhooks/stripe --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
+//
+// The CLI will respond back with: Your webhook signing secret is whsec_ ...
+// Take that value and assign it in .env.local (to override the production version in the .env).
+//
+//   STRIPE_WEBHOOK_SECRET=whsec_ ...
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -195,7 +200,7 @@ export async function POST(req: NextRequest) {
       // Read the current state first
       const order = await prisma.order.findUnique({
         where: { id: orderId },
-        select: { paymentResult: true }
+        select: { paymentStatus: true }
       })
 
       // A missing order needs a human, not a retry.
@@ -206,17 +211,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: 'Order not found.' })
       }
 
-      const previousPaymentResult = order.paymentResult
+      const previousPaymentStatus = order.paymentStatus
 
       // Ignore duplicate or late events for a payment that already failed.
-      if (previousPaymentResult?.id === paymentId && previousPaymentResult.status === 'FAILED') {
+      if (previousPaymentStatus?.id === paymentId && previousPaymentStatus.status === 'FAILED') {
         return NextResponse.json({ message: 'Failure already recorded.' })
       }
 
       const { count } = await prisma.order.updateMany({
         where: { id: orderId, isPaid: false }, // Never overwrite a paid order
         data: {
-          paymentResult: {
+          paymentStatus: {
             id: paymentId,
             status, // 'PENDING' | 'FAILED'
             emailAddress: session.customer_details?.email ?? '',
@@ -284,7 +289,7 @@ export async function POST(req: NextRequest) {
   // cheap payment can't be used to mark an expensive order as paid, even
   // if the metadata were somehow pointed at the wrong order.
 
-  const paymentResult: PaymentResult = {
+  const paymentStatus: PaymentStatus = {
     // Falls back to the session id if there's no PaymentIntent.
     id: paymentIntentId ?? session.id,
     status: 'COMPLETED',
@@ -298,7 +303,7 @@ export async function POST(req: NextRequest) {
     orderId,
     amountReceivedInCents: session.amount_total,
     currency: session.currency ?? '',
-    paymentResult: paymentResult
+    paymentStatus: paymentStatus
   })
 
   /* ======================
@@ -316,8 +321,11 @@ export async function POST(req: NextRequest) {
         await sendPurchaseReceipt({
           order: {
             ...updatedOrder,
+            // # Rather than doing this kind of thing, it may make more sense
+            // # to make shippingAddress required in the prisma.schema, and
+            // # initialize every user with '' for each part of it.
             shippingAddress: updatedOrder.shippingAddress as ShippingAddress,
-            paymentResult: updatedOrder.paymentResult as PaymentResult
+            paymentStatus: updatedOrder.paymentStatus
           }
         })
       } catch (err) {
