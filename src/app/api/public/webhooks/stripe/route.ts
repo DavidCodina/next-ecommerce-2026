@@ -42,7 +42,7 @@ import type { PaymentResult, ShippingAddress } from '@/types'
 //
 //   # stripe listen opens the connection and forwards events to your app.
 //
-//   stripe listen --forward-to localhost:3000/api/public/webhooks/stripe --events checkout.session.completed,checkout.session.async_payment_succeeded
+//   stripe listen --forward-to localhost:3000/api/public/webhooks/stripe --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
 //
 ///////////////////////////////////////////////////////////////////////////
 
@@ -117,27 +117,6 @@ export async function POST(req: NextRequest) {
   ====================== */
   ///////////////////////////////////////////////////////////////////////////
   //
-  // Todo:
-  //
-  // Ideally, we also want to handle the case of a delayed/async payment fail.
-  // Otherwise, the user may be left in the dark as to the outcome of the transaction.
-  // Note: The webhook on the Stripe dashboard currently is only trigged by event.type of
-  // 'checkout.session.completed' or 'checkout.session.async_payment_succeeded', so if you
-  // add this logic, make sure that the Stripe dashboard configuration is also updated.
-  //
-  ///////////////////////////////////////////////////////////////////////////
-
-  // if (event.type === 'checkout.session.async_payment_failed') {
-  //   try {
-  //     // await sendPaymentFailureEmail({ email, orderId })
-  //   } catch (err) {
-  //     console.error(`sendPaymentFailureEmail() failed for order ${orderId}.`, err)
-  //   }
-  //   return NextResponse.json({ message: 'Async payment failure acknowledged.' })
-  // }
-
-  ///////////////////////////////////////////////////////////////////////////
-  //
   // Anything past this point is a genuine, untampered Stripe event.
   //
   //   - checkout.session.completed: fires when the customer completes checkout.
@@ -162,9 +141,13 @@ export async function POST(req: NextRequest) {
   //
   ///////////////////////////////////////////////////////////////////////////
 
-  if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') {
+  if (
+    event.type !== 'checkout.session.completed' &&
+    event.type !== 'checkout.session.async_payment_succeeded' &&
+    event.type !== 'checkout.session.async_payment_failed'
+  ) {
     return NextResponse.json({
-      message: 'Event ignored (not a checkout.session success event).'
+      message: 'Event ignored.'
     })
   }
 
@@ -191,43 +174,93 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: 'No amount_total on session.' })
   }
 
-  /* ======================
-      Case: Not Paid
-  ====================== */
-
   const paymentIntentId =
     typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
 
-  // The order in the DB needs to be updated to be aware of pending payments.
-  if (session.payment_status !== 'paid') {
-    if (event.type === 'checkout.session.async_payment_succeeded') {
-      try {
-        await prisma.order.update({
-          where: { id: orderId },
-          data: {
-            paymentResult: {
-              id: paymentIntentId ?? session.id,
-              status: 'PENDING',
-              emailAddress: session.customer_details?.email ?? '',
-              pricePaid: ''
-            }
-          }
-        })
-      } catch (err) {
-        console.error(
-          `Stripe Webhook: Failed to update paymentResult to 'PENDING' for delayed/async payment method.`,
-          err
-        )
+  /* ======================
+    Case: PENDING or FAILED
+  ====================== */
+
+  const isFailure = event.type === 'checkout.session.async_payment_failed'
+
+  // Check for 'unpaid' rather than !== 'paid'.
+  // This allows 'no_payment_required' to continue to fulfillment.
+  if (isFailure || session.payment_status === 'unpaid') {
+    const paymentId = paymentIntentId ?? session.id
+
+    // 'PENDING' is inferred from 'unpaid' but !isFailure.
+    const status = isFailure ? 'FAILED' : 'PENDING'
+
+    try {
+      // Read the current state first
+      const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        select: { paymentResult: true }
+      })
+
+      // ✅ A missing order needs a human, not a retry
+      if (!order) {
+        console.error(`Stripe Webhook: Order ${orderId} not found for session ${session.id}.`)
+        // # Shouldn't we include { status: 500 } here?
+        return NextResponse.json({ message: 'Order not found.' })
       }
+
+      const previousPaymentResult = order.paymentResult
+
+      // Ignore duplicate or late events for a payment that already failed.
+      if (previousPaymentResult?.id === paymentId && previousPaymentResult.status === 'FAILED') {
+        return NextResponse.json({ message: 'Failure already recorded.' })
+      }
+
+      const { count } = await prisma.order.updateMany({
+        where: { id: orderId, isPaid: false }, // Never overwrite a paid order
+        data: {
+          paymentResult: {
+            id: paymentId,
+            status, // 'PENDING' | 'FAILED'
+            emailAddress: session.customer_details?.email ?? '',
+            pricePaid: '0.00'
+          }
+        }
+      })
+
+      ///////////////////////////////////////////////////////////////////////////
+      //
+      // Ideally, we also want to tell the customer about a failed payment.
+      // Otherwise, the user may be left in the dark as to the outcome of the transaction.
+      //
+      ///////////////////////////////////////////////////////////////////////////
+
+      const email = session.customer_details?.email
+
+      if (isFailure && count > 0) {
+        if (email) {
+          try {
+            // Todo: await sendPaymentFailureEmail({ email, orderId })
+          } catch (err) {
+            console.error(`sendPaymentFailureEmail() failed for order ${orderId}.`, err)
+          }
+        } else {
+          console.error(`No email on session ${session.id}, so no failure email was sent.`)
+        }
+      }
+    } catch (err) {
+      console.error(`Stripe Webhook: Failed to save ${status} for order ${orderId}.`, err) // ✅
+      return NextResponse.json({ message: 'Database error.' }, { status: 500 }) // ✅ Stripe will retry
     }
 
     ///////////////////////////////////////////////////////////////////////////
     //
-    // ⚠️ Why are we not returning a 400 here? For a delayed payment method, the flow looks like this:
+    // If the event.type was 'checkout.session.async_payment_failed', we've handled everything
+    // (i.e., updated DB and send email) and can respond back to Stripe with the inferred 200 status.
+    //
+    // If the session.payment_status was 'unpaid', this generally implies a delayed payment method,
+    // and we've also updated the DB order accordingly. In this case, 'unpaid' flow generally works
+    // like this:
     //
     //   1. The customer finishes checkout, and Stripe sends checkout.session.completed with payment_status: 'unpaid'.
     //
-    //   2. Your handler returns 200. There's nothing to fulfill yet.
+    //   2. This route.ts returns 200 (here!). There's nothing to fulfill yet.
     //
     //   3. Days later, the money clears, and Stripe sends a new event,
     //      checkout.session.async_payment_succeeded, with payment_status: 'paid'.
@@ -235,10 +268,40 @@ export async function POST(req: NextRequest) {
     //   4. That passes both of the checks, and the order gets fulfilled.
     //
     ///////////////////////////////////////////////////////////////////////////
-
-    // Do NOT log an error here. This case is expected for some payment methods.
-    return NextResponse.json({ message: 'Session not paid yet.' })
+    return NextResponse.json({ message: `Payment ${status.toLowerCase()}.` })
   }
+
+  /* ======================
+      Case: Not Paid
+  ====================== */
+
+  // // The order in the DB needs to be updated to be aware of pending payments.
+  // if (session.payment_status !== 'paid') {
+  //   // Subcase: Delayed Payment Method (i.e., completed but not paid).
+  //   if (event.type === 'checkout.session.completed') {
+  //     try {
+  //       await prisma.order.update({
+  //         where: { id: orderId },
+  //         data: {
+  //           paymentResult: {
+  //             id: paymentIntentId ?? session.id,
+  //             status: 'PENDING',
+  //             emailAddress: session.customer_details?.email ?? '',
+  //             pricePaid: ''
+  //           }
+  //         }
+  //       })
+  //     } catch (err) {
+  //       console.error(
+  //         `Stripe Webhook: Failed to update paymentResult to 'PENDING' for delayed/async payment method.`,
+  //         err
+  //       )
+  //     }
+  //   }
+
+  //   // Do NOT log an error here. This case is expected for some payment methods.
+  //   return NextResponse.json({ message: 'Session not paid yet.' })
+  // }
 
   /* ======================
       Mark Order As Paid
