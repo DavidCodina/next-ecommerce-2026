@@ -108,6 +108,13 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
           ! hide the Stripe form when the status is 'PENDING', 
           ! Don't create a new Checkout Session for that order on the server.
 
+
+          ` I'm beginning to think that orders should ALWAYS have a paymentResult
+          ` First make it required everywhere, then change the naming convention to
+          ` paymentStatus. Why? Because paymentResult implies that the payment has
+          ` completed. Moreover, paymentStatus is in line with the name change
+          ` of the PageStripePaymentSuccess to PageStripePaymentStatus.
+          
           # Manually change DB order to "PENDING" and check UI here.
           */}
           {isPaid && paidAt !== null ? (

@@ -246,8 +246,8 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch (err) {
-      console.error(`Stripe Webhook: Failed to save ${status} for order ${orderId}.`, err) // ✅
-      return NextResponse.json({ message: 'Database error.' }, { status: 500 }) // ✅ Stripe will retry
+      console.error(`Stripe Webhook: Failed to save ${status} for order ${orderId}.`, err)
+      return NextResponse.json({ message: 'Database error.' }, { status: 500 }) // Stripe will retry
     }
 
     ///////////////////////////////////////////////////////////////////////////
@@ -269,40 +269,8 @@ export async function POST(req: NextRequest) {
     //   4. That passes both of the checks, and the order gets fulfilled.
     //
     ///////////////////////////////////////////////////////////////////////////
-    return NextResponse.json({ message: `Payment ${status.toLowerCase()}.` }) // ✅
+    return NextResponse.json({ message: `Payment ${status.toLowerCase()}.` })
   }
-
-  /* ======================
-      Case: Not Paid
-  ====================== */
-
-  // // The order in the DB needs to be updated to be aware of pending payments.
-  // if (session.payment_status !== 'paid') {
-  //   // Subcase: Delayed Payment Method (i.e., completed but not paid).
-  //   if (event.type === 'checkout.session.completed') {
-  //     try {
-  //       await prisma.order.update({
-  //         where: { id: orderId },
-  //         data: {
-  //           paymentResult: {
-  //             id: paymentIntentId ?? session.id,
-  //             status: 'PENDING',
-  //             emailAddress: session.customer_details?.email ?? '',
-  //             pricePaid: ''
-  //           }
-  //         }
-  //       })
-  //     } catch (err) {
-  //       console.error(
-  //         `Stripe Webhook: Failed to update paymentResult to 'PENDING' for delayed/async payment method.`,
-  //         err
-  //       )
-  //     }
-  //   }
-
-  //   // Do NOT log an error here. This case is expected for some payment methods.
-  //   return NextResponse.json({ message: 'Session not paid yet.' })
-  // }
 
   /* ======================
       Mark Order As Paid
