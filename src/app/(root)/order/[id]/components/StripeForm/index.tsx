@@ -5,7 +5,7 @@ import { loadStripe } from '@stripe/stripe-js'
 
 import { CheckoutElementsProvider } from '@stripe/react-stripe-js/checkout'
 import { useTheme } from 'next-themes'
-import { Form } from './Form'
+import { CheckoutForm } from './CheckoutForm'
 
 type StripePaymentProps = {
   clientSecret: string
@@ -39,8 +39,7 @@ export const StripeForm = ({ clientSecret }: StripePaymentProps) => {
           }
         }}
       >
-        {/* # Switch name to CheckoutForm */}
-        <Form />
+        <CheckoutForm />
       </CheckoutElementsProvider>
     </>
   )

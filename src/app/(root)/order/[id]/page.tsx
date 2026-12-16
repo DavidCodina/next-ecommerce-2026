@@ -218,7 +218,7 @@ const OrderDetailsPage = async (props: {
         mode: 'payment',
         ui_mode: 'elements',
         // Stripe replaces CHECKOUT_SESSION_ID with the actual value.
-        return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-success?session_id={CHECKOUT_SESSION_ID}`,
+        return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-status?session_id={CHECKOUT_SESSION_ID}`,
 
         client_reference_id: order.id,
         metadata: { orderId: order.id },

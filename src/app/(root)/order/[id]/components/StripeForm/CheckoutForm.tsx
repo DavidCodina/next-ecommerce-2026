@@ -14,7 +14,7 @@ import { Button } from '@/components'
 // Zip Code:                 80044 (Arbitrary)
 // Email:                    david@example.com
 
-export const Form = () => {
+export const CheckoutForm = () => {
   const checkoutState = useCheckoutElements()
   const [isPending, setIsPending] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -44,7 +44,7 @@ export const Form = () => {
         setErrorMessage(result.error.message ?? 'An unknown error occurred.')
       }
       // On success, Stripe redirects to the return_url specified during stripe.checkout.sessions.create({ ... })
-      // return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-success?session_id={CHECKOUT_SESSION_ID}`,
+      // return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-status?session_id={CHECKOUT_SESSION_ID}`,
     } catch (err) {
       console.error(err)
       setErrorMessage('An unknown error occurred.')

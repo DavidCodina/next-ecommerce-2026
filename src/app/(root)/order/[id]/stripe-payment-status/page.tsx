@@ -31,8 +31,7 @@ type PageProps = {
 
 export const instant = false
 
-// # Update name here to PageStripePaymentStatus
-const PageStripePaymentSuccess = async (props: PageProps) => {
+const PageStripePaymentStatus = async (props: PageProps) => {
   // # Add more validation for searchParams.
 
   const { id } = await props.params
@@ -153,4 +152,4 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   )
 }
 
-export default PageStripePaymentSuccess
+export default PageStripePaymentStatus
