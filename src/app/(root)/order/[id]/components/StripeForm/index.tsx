@@ -39,6 +39,7 @@ export const StripeForm = ({ clientSecret }: StripePaymentProps) => {
           }
         }}
       >
+        {/* # Switch name to CheckoutForm */}
         <Form />
       </CheckoutElementsProvider>
     </>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 
+import { prisma } from '@/lib/db/prisma'
 import { updateOrderToPaid } from '@/server-functions'
 import { codes } from '@/utils'
 import { sendPurchaseReceipt } from '@/lib/email'
@@ -74,11 +75,12 @@ export async function POST(req: NextRequest) {
   const signature = req.headers.get('stripe-signature')
 
   if (!signature) {
+    console.error('Missing stripe-signature header.')
     return NextResponse.json({ message: 'Missing stripe-signature header.' }, { status: 400 })
   }
 
   /* ======================
-      Verify Event
+        Verify Event
   ====================== */
   ///////////////////////////////////////////////////////////////////////////
   //
@@ -106,12 +108,34 @@ export async function POST(req: NextRequest) {
       webhookSecret // Secret
     )
   } catch {
+    console.error('Invalid signature')
     return NextResponse.json({ message: 'Invalid signature' }, { status: 400 })
   }
 
   /* ======================
       Event Filtering
   ====================== */
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // Todo:
+  //
+  // Ideally, we also want to handle the case of a delayed/async payment fail.
+  // Otherwise, the user may be left in the dark as to the outcome of the transaction.
+  // Note: The webhook on the Stripe dashboard currently is only trigged by event.type of
+  // 'checkout.session.completed' or 'checkout.session.async_payment_succeeded', so if you
+  // add this logic, make sure that the Stripe dashboard configuration is also updated.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  // if (event.type === 'checkout.session.async_payment_failed') {
+  //   try {
+  //     // await sendPaymentFailureEmail({ email, orderId })
+  //   } catch (err) {
+  //     console.error(`sendPaymentFailureEmail() failed for order ${orderId}.`, err)
+  //   }
+  //   return NextResponse.json({ message: 'Async payment failure acknowledged.' })
+  // }
+
   ///////////////////////////////////////////////////////////////////////////
   //
   // Anything past this point is a genuine, untampered Stripe event.
@@ -126,6 +150,16 @@ export async function POST(req: NextRequest) {
   // Everything else gets a 200 so Stripe doesn't keep retrying events we
   // intentionally ignore.
   //
+  // At 4:45: https://www.youtube.com/watch?v=EaX444Fe2Tk&list=PLy1nL-pvL2M4bDg02XQr_Y68h4um-vLk3&index=3
+  // There are a couple of additional events you'll need to listen for when handling payment methods with
+  // delayed notifications. There are some payment methods wherethe funds won't be immediately available
+  // when the customer completes checkout. You'll want to delay fulfilling that orer until you've been
+  // notified that the payment was successful. Delayed notification payment methods include Bacs Direct Debit,
+  // Billeto, pre-authorized Canadian debits, Doxo, SEPA Direct Debit and Sofort.
+  //
+  // If such a payment method is used, it will first be in a state of 'checkout.session.completed' and not paid.
+  // Then later another webhook request will be sent with 'checkout.session.async_payment_succeeded' and paid.
+  //
   ///////////////////////////////////////////////////////////////////////////
 
   if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') {
@@ -135,10 +169,6 @@ export async function POST(req: NextRequest) {
   }
 
   const session = event.data.object
-
-  if (session.payment_status !== 'paid') {
-    return NextResponse.json({ message: 'Session not paid yet.' })
-  }
 
   /* ======================
       Extract Order Info
@@ -162,15 +192,65 @@ export async function POST(req: NextRequest) {
   }
 
   /* ======================
+      Case: Not Paid
+  ====================== */
+
+  const paymentIntentId =
+    typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
+
+  // The order in the DB needs to be updated to be aware of pending payments.
+  if (session.payment_status !== 'paid') {
+    if (event.type === 'checkout.session.async_payment_succeeded') {
+      try {
+        await prisma.order.update({
+          where: { id: orderId },
+          data: {
+            paymentResult: {
+              id: paymentIntentId ?? session.id,
+              status: 'PENDING',
+              emailAddress: session.customer_details?.email ?? '',
+              pricePaid: ''
+            }
+          }
+        })
+      } catch (err) {
+        console.error(
+          `Stripe Webhook: Failed to update paymentResult to 'PENDING' for delayed/async payment method.`,
+          err
+        )
+      }
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    //
+    // ⚠️ Why are we not returning a 400 here? For a delayed payment method, the flow looks like this:
+    //
+    //   1. The customer finishes checkout, and Stripe sends checkout.session.completed with payment_status: 'unpaid'.
+    //
+    //   2. Your handler returns 200. There's nothing to fulfill yet.
+    //
+    //   3. Days later, the money clears, and Stripe sends a new event,
+    //      checkout.session.async_payment_succeeded, with payment_status: 'paid'.
+    //
+    //   4. That passes both of the checks, and the order gets fulfilled.
+    //
+    ///////////////////////////////////////////////////////////////////////////
+
+    // Do NOT log an error here. This case is expected for some payment methods.
+    return NextResponse.json({ message: 'Session not paid yet.' })
+  }
+
+  /* ======================
       Mark Order As Paid
   ====================== */
+  // # Technically, this is updating the order to isPaid:true and decrementing
+  // # the stock. This is often referred to as "fulfilling the order". Semantically,
+  // # updateOrderToPaid is not quite right.
+
   // We pass the amount and currency Stripe actually collected. The action
   // compares them against the order total inside a DB transaction, so a
   // cheap payment can't be used to mark an expensive order as paid, even
   // if the metadata were somehow pointed at the wrong order.
-
-  const paymentIntentId =
-    typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
 
   const paymentResult: PaymentResult = {
     // Falls back to the session id if there's no PaymentIntent.

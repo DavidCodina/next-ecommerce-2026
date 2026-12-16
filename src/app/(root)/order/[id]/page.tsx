@@ -91,7 +91,7 @@ const OrderDetailsPage = async (props: {
       //
       /////////////////////////
       //
-      // Timeline:
+      // Stripe Timeline:
       //
       // 2019: Checkout Sessions already existed. Stripe's changelog has a November 2019 entry
       // about it, so the API itself goes back at least that far. At that point it only powered
@@ -99,6 +99,10 @@ const OrderDetailsPage = async (props: {
       //
       // Before 2025: If you wanted Elements or the Payment Element in your own UI, you created a
       // PaymentIntent. The Checkout Sessions API had no way to drive Elements.
+      // The fact that Elements can now work in conjunction with the checkout sessions API is a new
+      // thing, as mentioned here at 8:00: https://www.youtube.com/watch?v=aW6AcSR1Oyg
+      // This webinar was on March 5, 2025, and at that time Elements + Checkout Sessions API was
+      // still just in Beta.
       //
       // February 2024: Embedded Checkout launched. It's Stripe's prebuilt payment form, which you
       // embed directly in your site. You could now stay on your own page, but you couldn't customize
@@ -175,6 +179,22 @@ const OrderDetailsPage = async (props: {
 
       const stripeCheckoutSession = await stripe.checkout.sessions.create({
         customer: stripeCustomerId,
+        ///////////////////////////////////////////////////////////////////////////
+        //
+        // How to restrict to cards: Dashboard (the intended way). Go to Settings → Payment methods
+        // and turn off everything except Cards. That changes your default payment method configuration,
+        // which applies to all your Checkout Sessions.
+        //
+        // If you don't specify anything, Stripe uses dynamic payment methods: it takes whatever's enabled
+        // in your Dashboard's payment method configuration and shows the ones eligible for the session's
+        // currency, amount, mode, and customer location. Cards are on by default for new accounts.
+        // Card-based wallets like Apple Pay and Google Pay appear automatically when the device supports
+        // them, and other methods such as Link, Cash App Pay, or bank debits show up if you've enabled them.
+        //
+        ///////////////////////////////////////////////////////////////////////////
+
+        // ❌ payment_method_types: ['card'],
+
         line_items: [
           {
             price_data: {
@@ -194,10 +214,20 @@ const OrderDetailsPage = async (props: {
             quantity: 1
           }
         ],
+
         mode: 'payment',
         ui_mode: 'elements',
         // Stripe replaces CHECKOUT_SESSION_ID with the actual value.
         return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-success?session_id={CHECKOUT_SESSION_ID}`,
+
+        client_reference_id: order.id,
+        metadata: { orderId: order.id },
+        // Also copy orderId onto the underlying PaymentIntent, so any existing
+        // payment_intent.* webhook handlers that read metadata.orderId keep working.
+        payment_intent_data: {
+          description: `Order ${order.id}`,
+          metadata: { orderId: order.id }
+        }
 
         ///////////////////////////////////////////////////////////////////////////
         //
@@ -210,14 +240,9 @@ const OrderDetailsPage = async (props: {
         //
         ///////////////////////////////////////////////////////////////////////////
 
-        client_reference_id: order.id,
-        metadata: { orderId: order.id },
-        // Also copy orderId onto the underlying PaymentIntent, so any existing
-        // payment_intent.* webhook handlers that read metadata.orderId keep working.
-        payment_intent_data: {
-          description: `Order ${order.id}`,
-          metadata: { orderId: order.id }
-        }
+        // custom_fields: [],
+        // customer_email: '',
+        // automatic_tax: { enabled: true }
 
         // Sessions last 24 hours by default. If you hold inventory or the order
         // is time-sensitive, shorten it (the minimum is 30 minutes):

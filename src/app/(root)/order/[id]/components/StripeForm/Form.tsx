@@ -37,13 +37,14 @@ export const Form = () => {
     setErrorMessage('')
 
     try {
-      const result = await checkout.confirm()
+      const result = await checkout.confirm(/*{}*/)
 
       if (result.type === 'error') {
         console.error(result.error)
         setErrorMessage(result.error.message ?? 'An unknown error occurred.')
       }
-      // On success, Stripe redirects to the return_url set on the server.
+      // On success, Stripe redirects to the return_url specified during stripe.checkout.sessions.create({ ... })
+      // return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-success?session_id={CHECKOUT_SESSION_ID}`,
     } catch (err) {
       console.error(err)
       setErrorMessage('An unknown error occurred.')
@@ -64,7 +65,12 @@ export const Form = () => {
 
       <ContactDetailsElement />
 
-      <PaymentElement />
+      <PaymentElement
+      // # Research options...
+      // options={{
+      //   layout: "accordion"
+      // }}
+      />
 
       <Button className='w-full' leftSection={<CreditCard />} loading={isPending} onClick={handleSubmit}>
         {isPending ? 'Purchasing...' : `Purchase ${checkout.total.total.amount}`}

@@ -178,8 +178,7 @@ export type Order = {
   userId: string
   shippingAddress: ShippingAddress
   paymentMethod: string
-  paymentResult: PaymentResult
-
+  paymentResult?: PaymentResult | null
   itemsPrice: string
   shippingPrice: string
   taxPrice: string
@@ -200,7 +199,29 @@ export type Order = {
 
 export type PaymentResult = {
   id: string
-  status: string
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  //  It's tempting to narrow the type to: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED',
+  // rather than using string. However, in the approvePayPalOrder() server action we set
+  // it based on the value of captureData.status:
+  //
+  //   status: captureData.status
+  //
+  // Technically, the status from PayPal can be any of the following:
+  //
+  //   type PAYPAL_STATUS = "CREATED" | "SAVED" | "APPROVED" | "VOIDED" | "COMPLETED" | "PAYER_ACTION_REQUIRED" | undefined
+  //
+  // Consequently, it's better to keep it loosely typed. However, as a hint to developers
+  // we can do this:
+  //
+  //   status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | string
+  //
+  // Note: 'PENDING' is used in the case of Stripe with delayed payment methods such that:
+  //
+  //   event.type === 'checkout.session.completed' && session.payment_status !== 'paid'
+  //
+  ///////////////////////////////////////////////////////////////////////////
+  status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | string
   emailAddress: string
   pricePaid: string
 }

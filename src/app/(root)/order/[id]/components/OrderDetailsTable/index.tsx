@@ -16,7 +16,7 @@ import { createPayPalOrder, approvePayPalOrder } from '@/actions'
 import { StripeForm } from '../StripeForm'
 
 type OrderDetailsTableProps = {
-  order: Omit<Order, 'paymentResult' | 'user'> & {
+  order: Omit<Order, 'user'> & {
     user: { name: string; email: string }
   }
   paypalClientId: string
@@ -53,7 +53,8 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
     isDelivered,
     isPaid,
     paidAt,
-    deliveredAt
+    deliveredAt,
+    paymentResult
   } = order
 
   /* ======================
@@ -102,6 +103,9 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
 
           <p className='font-mono'>{paymentMethod}</p>
 
+          {/* 
+          ! This is too limited. It needs to also account for 
+          */}
           {isPaid && paidAt !== null ? (
             <Badge className='ml-auto flex' variant='secondary'>
               Paid: {formatDateTime(new Date(paidAt)).dateTime}
@@ -114,8 +118,8 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
         </div>
 
         {/* =====================
-          Card 2: Shipping Address
-          ===================== */}
+        Card 2: Shipping Address
+        ===================== */}
 
         <div className='bg-card space-y-2 rounded-lg border p-4'>
           <h2 className='text-primary text-lg font-semibold'>Shipping Address</h2>
@@ -139,8 +143,8 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
         </div>
 
         {/* =====================
-            Card 3: Order Items
-          ===================== */}
+          Card 3: Order Items
+        ===================== */}
 
         <div className='bg-card space-y-4 rounded-lg border p-4'>
           <h2 className='text-primary text-lg font-semibold'>Order Items</h2>
@@ -219,6 +223,11 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
 
           {/* Stripe Payment */}
 
+          {/*  
+          ! This is problematic for order that have used a delayed payment method like
+          ! SEPA Direct Debit, an order can be in a state of !isPaid but completed.
+          ! The order needs to be aware of pending payments.
+          */}
           {!isPaid && paymentMethod === 'Stripe' && stripeClientSecret && (
             <StripeForm
               clientSecret={stripeClientSecret}

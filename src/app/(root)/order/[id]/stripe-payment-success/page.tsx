@@ -54,6 +54,9 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
       // expand: ["line_items"]
     })
   } catch (err) {
+    // # Should this be an error logging case? In theory, anyone can go to this page
+    // # with a fake session_id, which would then cause retrieve() to fail and trigger
+    // # this block.
     console.error(err)
     return notFound()
   }
@@ -67,6 +70,45 @@ const PageStripePaymentSuccess = async (props: PageProps) => {
   const isSuccess = checkoutSession.status === 'complete' && checkoutSession.payment_status === 'paid'
   // # Could also run a toast here indicating that !isSuccess.
 
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // ⚠️ Gotcha: Don't Do This:
+  //
+  //    if (!isSuccess) return redirect(`/order/${id}`)
+  //
+  // Redirecting a pending payment to the order page is problematic.
+  // In cases of delayed payment methods like SEPA Direct Debit, an order
+  // may be in a state of complete but not paid. The UI in the order/[id]
+  // page conditionally renders the payment form based on this condition:
+  //
+  //   !isPaid && paymentMethod === 'Stripe' && stripeClientSecret
+  //
+  // This invites confusion and a potential double payment attempt.
+  //
+  // Instead, treat "complete but unpaid" as its own state on THIS page.
+  // Replace the isSuccess block with something like this:
+  //
+  //   // Checkout wasn't finished: back to the order.
+  //   if (checkoutSession.status !== 'complete') return redirect(`/order/${id}`)
+  //
+  //   // 'complete' + 'unpaid' means a delayed payment method (or one that has since failed).
+  //   const isPending = checkoutSession.payment_status === 'unpaid'
+  //
+  // Then in the JSX:
+  //
+  //   <p className='mb-4 text-center'>
+  //   {isPending
+  //     ? "We've received your order. Your payment is still processing, and we'll email you if it doesn't go through."
+  //     : "Your payment was successful. We're processing your order."}
+  //   </p>
+  //
+  // This fixes the immediate problem here. However, the order/[id] page ALSO
+  // needs to know about pending payments.
+  //
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  // ! This needs to be fixed ASAP!
   if (!isSuccess) return redirect(`/order/${id}`)
 
   /* ======================
