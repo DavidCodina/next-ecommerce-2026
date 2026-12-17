@@ -32,7 +32,7 @@ type PageProps = {
 export const instant = false
 
 const PageStripePaymentStatus = async (props: PageProps) => {
-  // # Add more validation for searchParams.
+  // # Add more validation for searchParams
 
   const { id } = await props.params
   const { session_id: sessionId } = await props.searchParams
