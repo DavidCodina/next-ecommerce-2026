@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import Stripe from 'stripe'
-import { PackageSearch } from 'lucide-react'
+import { AlertCircle, Info, CircleCheck, PackageSearch, PackageQuestionMark } from 'lucide-react'
 
 import { getOrderById } from '@/actions'
-import { Button, Page, PageContainer, Title } from '@/components'
+import { Alert, Button, Page, PageContainer, Title } from '@/components'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
   apiVersion: '2026-11-18.endive'
@@ -35,15 +35,25 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   // # Add more validation for searchParams.
 
   const { id } = await props.params
-
   const { session_id: sessionId } = await props.searchParams
 
   // Fetch order
   const { data: order } = await getOrderById(id)
-  if (!order) notFound()
+
+  /* ======================
+        Redirects
+  ====================== */
+
+  if (!order) {
+    // # Don't do this, or at least have a local not found.
+    return notFound()
+  }
 
   // No session id in the URL: nothing to verify, send them back to the order.
-  if (!sessionId) return redirect(`/order/${id}`)
+  if (!sessionId) {
+    // # Rather than doing this, it might be better to have a custom Alert, and have that provide a link to the `/order/${id}`
+    return redirect(`/order/${id}`)
+  }
 
   // Retrieve checkout session.
   // retrieve() throws if the id is malformed or doesn't exist (e.g., someone edited the URL).
@@ -85,10 +95,6 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   // This has since been fixed in the order details page. Nonetheless,
   // treat "complete but unpaid" as its own state on THIS page as well.
   //
-  // # Show the "processing" message instead of redirecting when the session
-  // # is complete but unpaid, and check for a saved 'FAILED' status.
-  //
-  //
   ///////////////////////////////////////////////////////////////////////////
 
   // Checkout wasn't finished: back to the order.
@@ -96,7 +102,13 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     return redirect(`/order/${id}`)
   }
 
-  const isFailure = order.paymentStatus.status === 'FAILED'
+  /* ======================
+        Order States
+  ====================== */
+
+  const isSuccess = checkoutSession.status === 'complete' && checkoutSession.payment_status === 'paid'
+
+  const isFailure = !isSuccess && order.paymentStatus.status === 'FAILED'
 
   ///////////////////////////////////////////////////////////////////////////
   //
@@ -114,6 +126,62 @@ const PageStripePaymentStatus = async (props: PageProps) => {
 
   const isPending =
     order.paymentStatus.status === 'PENDING' || (!isFailure && checkoutSession.payment_status === 'unpaid')
+
+  /* ======================
+      renderMessage()
+  ====================== */
+
+  const renderMessage = () => {
+    // Place isSuccess first because it's the only condition that relies entirely on the Stripe checkoutSession.
+
+    if (isSuccess) {
+      return (
+        <Alert
+          leftSection={<CircleCheck className='size-6' />}
+          variant={'success'}
+          className='mx-auto my-6 w-fit max-w-200 items-center'
+        >
+          Your payment was successful. We're processing your order.
+        </Alert>
+      )
+    }
+
+    // ⚠️ Note: At present there is no sendPaymentFailureEmail({ email, orderId }) in the Stripe webhook.
+    if (isFailure) {
+      return (
+        <Alert
+          leftSection={<AlertCircle className='size-6' />}
+          variant={'destructive'}
+          className='mx-auto my-6 w-fit max-w-200 items-center'
+        >
+          The Payment was unsuccessful. Please check your email for further information.
+        </Alert>
+      )
+    }
+
+    if (isPending) {
+      return (
+        <Alert
+          leftSection={<Info className='size-6' />}
+          variant={'info'}
+          className='mx-auto my-6 w-fit max-w-200 items-center'
+        >
+          We've received your order. Your payment is still processing, and we'll email you if it doesn't go through.
+        </Alert>
+      )
+    }
+
+    // This should never happen, but is still valid as a fallback.
+    return (
+      <Alert
+        leftSection={<PackageQuestionMark className='size-6' />}
+        variant={'info'}
+        className='mx-auto my-6 w-fit max-w-200 items-center'
+      >
+        Unable to determine the status of your order.
+      </Alert>
+    )
+  }
 
   /* ======================
           return
@@ -135,22 +203,17 @@ const PageStripePaymentStatus = async (props: PageProps) => {
           THANKS FOR YOUR PURCHASE
         </Title>
 
-        <p className='mb-4 text-center'>
-          {/* ⚠️ Note: At present there is no sendPaymentFailureEmail({ email, orderId }) in the Stripe webhook. */}
-          {isPending
-            ? "We've received your order. Your payment is still processing, and we'll email you if it doesn't go through."
-            : "Your payment was successful. We're processing your order."}
-        </p>
-
         <Button
           asChild
-          className='mx-auto flex w-fit'
+          className='mx-auto mb-12 flex w-fit'
           size='sm'
 
           leftSection={<PackageSearch />}
         >
           <Link href={`/order/${id}`}>View Your Order</Link>
         </Button>
+
+        {renderMessage()}
       </PageContainer>
     </Page>
   )

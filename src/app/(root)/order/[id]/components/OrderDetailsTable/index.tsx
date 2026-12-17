@@ -54,8 +54,13 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
     isPaid,
     paidAt,
     deliveredAt,
-    paymentStatus: _paymentStatus
+    paymentStatus: paymentStatus
   } = order
+
+  const paid = isPaid && paidAt !== null
+  const pending = !paid && paymentStatus.status === 'PENDING'
+  const failed = !paid && paymentStatus.status === 'FAILED'
+  const unpaid = !paid && !pending && !failed
 
   /* ======================
 
@@ -86,6 +91,55 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
   }
 
   /* ======================
+    renderPaymentBadge()
+  ====================== */
+  // Note: paymentStatus.status itself never specifies whether
+  // an order is "PAID", only if it's "COMPLETED". While we could
+  // use that to indicate that it's been paid, the order also has
+  // a very explicit isPaid and paidAt, which are preferrable here.
+
+  const renderPaymentBadge = () => {
+    if (paid) {
+      return (
+        <Badge className='ml-auto flex' variant='success'>
+          Paid: {formatDateTime(new Date(paidAt)).dateTime}
+        </Badge>
+      )
+    }
+
+    if (pending) {
+      return (
+        <Badge className='ml-auto flex' variant='info'>
+          Pending...
+        </Badge>
+      )
+    }
+
+    if (failed) {
+      return (
+        <Badge className='ml-auto flex' variant='destructive'>
+          Failed
+        </Badge>
+      )
+    }
+
+    if (unpaid) {
+      return (
+        <Badge className='ml-auto flex' variant='destructive'>
+          Unpaid
+        </Badge>
+      )
+    }
+
+    // This never happens based on the above conditions.
+    return (
+      <Badge className='ml-auto flex' variant='warning'>
+        Unknown
+      </Badge>
+    )
+  }
+
+  /* ======================
           return
   ====================== */
   // # There's still some broken responsive behavior around the second section
@@ -103,23 +157,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
 
           <p className='font-mono'>{paymentMethod}</p>
 
-          {/* 
-          ! This is too limited. It needs to also account for 
-          ! hide the Stripe form when the status is 'PENDING', 
-          ! Don't create a new Checkout Session for that order on the server.
-
-
-          # Manually change DB order to "PENDING" and check UI here.
-          */}
-          {isPaid && paidAt !== null ? (
-            <Badge className='ml-auto flex' variant='secondary'>
-              Paid: {formatDateTime(new Date(paidAt)).dateTime}
-            </Badge>
-          ) : (
-            <Badge className='ml-auto flex' variant='destructive'>
-              Not paid
-            </Badge>
-          )}
+          {renderPaymentBadge()}
         </div>
 
         {/* =====================
@@ -217,7 +255,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
           You will be prompted for your email and password. Here the password is referring to the Personal account email
           and Password. You can find those here: https://developer.paypal.com/dashboard/accounts/edit/... @personal.example.com */}
 
-          {!isPaid && paymentMethod === 'PayPal' && (
+          {!paid && !pending && paymentMethod === 'PayPal' && (
             <div>
               <PayPalScriptProvider options={{ clientId: paypalClientId }}>
                 <PrintLoadingState />
@@ -228,12 +266,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
 
           {/* Stripe Payment */}
 
-          {/*  
-          ! This is problematic for order that have used a delayed payment method like
-          ! SEPA Direct Debit, an order can be in a state of !isPaid but completed.
-          ! The order needs to be aware of pending payments.
-          */}
-          {!isPaid && paymentMethod === 'Stripe' && stripeClientSecret && (
+          {!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret && (
             <StripeForm
               clientSecret={stripeClientSecret}
               // ❌  orderId={order.id}
