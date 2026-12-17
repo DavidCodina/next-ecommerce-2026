@@ -30,9 +30,9 @@ function isShippingAddress(value: unknown): value is ShippingAddress {
 ======================================================================== */
 // # Used by OrderDetailsPage. However, it's called directly in
 // # the top-level RSC, so it may not need to be a server action.
+// #  Also Used by PageStripePaymentStatus in top-level RSC
 
-// # Also Used by PageStripePaymentSuccess in top-level RSC
-
+// ! We NEED authoriztion on this. The user either needs to be an admin or the owner.
 export async function getOrderById(orderId: string) {
   try {
     /* ======================

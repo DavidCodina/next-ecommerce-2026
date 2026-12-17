@@ -1,6 +1,7 @@
+import { refresh } from 'next/cache'
 import Link from 'next/link'
 import Stripe from 'stripe'
-import { AlertCircle, Hourglass, CircleCheck, PackageSearch, PackageQuestionMark } from 'lucide-react'
+import { AlertCircle, Hourglass, CircleCheck, PackageSearch, PackageQuestionMark, RotateCw } from 'lucide-react'
 
 import { getOrderById } from '@/actions'
 import { Alert, Button, Page, PageContainer, Title } from '@/components'
@@ -43,7 +44,16 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   const { data: order } = await getOrderById(id)
 
   /* ======================
-        Redirects
+
+  ====================== */
+
+  async function reload() {
+    'use server'
+    refresh()
+  }
+
+  /* ======================
+
   ====================== */
   ///////////////////////////////////////////////////////////////////////////
   //
@@ -79,29 +89,41 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   // Retrieve checkout session.
   // retrieve() throws if the id is malformed or doesn't exist (e.g., someone edited the URL).
   let checkoutSession: Stripe.Checkout.Session | null = null
+  let isUnknownSession = false
 
-  try {
-    if (typeof sessionId === 'string') {
+  if (typeof sessionId === 'string') {
+    try {
       checkoutSession = await stripe.checkout.sessions.retrieve(sessionId, {
         // expand: ["line_items"]
       })
+    } catch (err) {
+      isUnknownSession = err instanceof Stripe.errors.StripeInvalidRequestError && err.code === 'resource_missing'
+
+      // The id doesn't exist in Stripe (e.g., someone edited the URL).
+      if (!isUnknownSession) {
+        // Anything else (outage, rate limit, network, bad API key) is a problem on our end or Stripe's.
+        console.error('Failed to retrieve checkout session', { orderId: id, sessionId, err })
+      }
     }
-  } catch (err) {
-    // # Should this be an error logging case? In theory, anyone can go to this page with a
-    // # fake session_id, which would then cause retrieve() to fail and trigger this block.
-    console.error(err)
   }
 
   /* ======================
     renderPaymentStatus()
   ====================== */
+  // # Todo: Issue that still needs to be resolved:
+  // # Old links can mislead. A refunded or canceled order can still show "We're processing your order",
+  // # because the session stays paid. An old unpaid session for an order later paid another way would
+  // # show as pending or failed.
 
   const renderPaymentStatus = () => {
     // If !order, then renderContent() will already have returned with <Alert />.
     // This is just to appease TypeScript within this function.
     if (!order || !checkoutSession) return null
 
-    const isSuccess = checkoutSession.status === 'complete' && checkoutSession.payment_status === 'paid'
+    const isSuccess =
+      // The second condition is less verbose than (checkoutSession.payment_status === 'paid' || checkoutSession.payment_status === 'no_payment_required')
+      checkoutSession.status === 'complete' && checkoutSession.payment_status !== 'unpaid'
+
     const isFailure = !isSuccess && order.paymentStatus.status === 'FAILED'
 
     ///////////////////////////////////////////////////////////////////////////
@@ -121,14 +143,14 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     const isPending =
       order.paymentStatus.status === 'PENDING' || (!isFailure && checkoutSession.payment_status === 'unpaid')
 
-    // Place isSuccess first because it's the only condition that relies entirely on the Stripe checkoutSession.
+    //  Place isSuccess first because it's the only condition that relies entirely on the Stripe checkoutSession.
     if (isSuccess) {
       return (
         <Alert
           leftSection={<CircleCheck className='size-6' />}
 
           rightSection={
-            <Button asChild size='xs' variant='success'>
+            <Button asChild size='xs' variant='success' leftSection={<PackageSearch />}>
               <Link href={`/order/${id}`}>View Order</Link>
             </Button>
           }
@@ -136,7 +158,9 @@ const PageStripePaymentStatus = async (props: PageProps) => {
           variant={'success'}
           className={alertBaseClasses}
         >
-          Your payment was successful. We're processing your order.
+          {checkoutSession.payment_status === 'no_payment_required'
+            ? "Your order is confirmed. We're processing it now."
+            : "Your payment was successful. We're processing your order."}
         </Alert>
       )
     }
@@ -148,7 +172,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
           leftSection={<AlertCircle className='size-6' />}
 
           rightSection={
-            <Button asChild size='xs' variant='destructive'>
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
               <Link href={`/order/${id}`}>View Order</Link>
             </Button>
           }
@@ -165,7 +189,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
         <Alert
           leftSection={<Hourglass className='size-6' />}
           rightSection={
-            <Button asChild size='xs' variant='info'>
+            <Button asChild size='xs' variant='info' leftSection={<PackageSearch />}>
               <Link href={`/order/${id}`}>View Order</Link>
             </Button>
           }
@@ -184,7 +208,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
         leftSection={<PackageQuestionMark className='size-6' />}
 
         rightSection={
-          <Button asChild size='xs' variant='info'>
+          <Button asChild size='xs' variant='info' leftSection={<PackageSearch />}>
             <Link href={`/order/${id}`}>View Order</Link>
           </Button>
         }
@@ -214,7 +238,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
         <Alert
           leftSection={<AlertCircle className='size-6' />}
           rightSection={
-            <Button asChild size='xs' variant='destructive'>
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
               <Link href={`/order/${id}`}>View Order</Link>
             </Button>
           }
@@ -228,15 +252,47 @@ const PageStripePaymentStatus = async (props: PageProps) => {
 
     if (!checkoutSession) {
       return (
-        <Alert leftSection={<AlertCircle className='size-6' />} variant={'destructive'} className={alertBaseClasses}>
-          Unable to retrieve the checkoutSession from Stripe.
+        <Alert
+          leftSection={<AlertCircle className='size-6' />}
+
+          rightSection={
+            isUnknownSession ? (
+              <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
+                <Link href={`/order/${id}`}>View Order</Link>
+              </Button>
+            ) : (
+              <form
+                // eslint-disable-next-line
+                action={reload}
+              >
+                <Button leftSection={<RotateCw />} size='xs' type='submit' variant='destructive'>
+                  Refresh
+                </Button>
+              </form>
+            )
+          }
+          variant={'destructive'}
+          className={alertBaseClasses}
+        >
+          {isUnknownSession
+            ? 'There is no Stripe checkout session for the current session_id provided in the URL search parameters.'
+            : "We couldn't confirm your payment just now. Please try again in a few minutes."}
         </Alert>
       )
     }
 
     if (!checkoutSession.metadata?.orderId) {
       return (
-        <Alert leftSection={<AlertCircle className='size-6' />} variant={'destructive'} className={alertBaseClasses}>
+        <Alert
+          leftSection={<AlertCircle className='size-6' />}
+          rightSection={
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
+              <Link href={`/order/${id}`}>View Order</Link>
+            </Button>
+          }
+          variant={'destructive'}
+          className={alertBaseClasses}
+        >
           The <code>orderId</code> was missing from the Stripe checkout session.
         </Alert>
       )
@@ -244,29 +300,73 @@ const PageStripePaymentStatus = async (props: PageProps) => {
 
     if (checkoutSession.metadata.orderId !== order.id) {
       return (
-        <Alert leftSection={<AlertCircle className='size-6' />} variant={'destructive'} className={alertBaseClasses}>
+        <Alert
+          leftSection={<AlertCircle className='size-6' />}
+          rightSection={
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
+              <Link href={`/order/${id}`}>View Order</Link>
+            </Button>
+          }
+          variant={'destructive'}
+          className={alertBaseClasses}
+        >
           The Stripe checkout session <code>orderId</code> does not match the order's <code>id</code>.
         </Alert>
       )
+    }
+
+    // # If the user goes back to the order, can they still pay?
+    // # For example, let's say they used a delayed payment method.
+    // # And it took a few days, then it failed.
+    // # In practice, an order.paymentStatus.status of "FAILED" will still show the form,
+    // # but is the session still valid? Or will it create a new one?
+    if (checkoutSession.status === 'expired') {
+      return (
+        <Alert
+          leftSection={<AlertCircle className='size-6' />}
+          rightSection={
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
+              <Link href={`/order/${id}`}>View Order</Link>
+            </Button>
+          }
+
+          variant={'destructive'}
+          className={alertBaseClasses}
+        >
+          The Stripe checkout session has expired.
+        </Alert>
+      )
+    }
+
+    // # Here' we've entirely skipped this.
+    // # What should we do here?
+    // # Do we need to do anything here?
+    // # What does 'open' mean?
+    if (checkoutSession.status === 'open') {
+      // ...
     }
 
     if (checkoutSession.status !== 'complete') {
       return (
         <Alert
           leftSection={<AlertCircle className='size-6' />}
+          rightSection={
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
+              <Link href={`/order/${id}`}>View Order</Link>
+            </Button>
+          }
 
           variant={'destructive'}
           className={alertBaseClasses}
         >
           The Stripe checkout session <code>status</code> is not complete. Check back later.
-          <Link href={`/order/${id}`}>View Order</Link>
         </Alert>
       )
     }
 
     // We could just append the logic from renderPaymentStatus()
     // here directly, but conceptually it makes sense to separate
-    // them from the above failure UI.
+    // them from the above failures.
     return renderPaymentStatus()
   }
 
@@ -287,18 +387,8 @@ const PageStripePaymentStatus = async (props: PageProps) => {
             textAlign: 'center'
           }}
         >
-          THANKS FOR YOUR PURCHASE
+          PAYMENT STATUS
         </Title>
-
-        <Button
-          asChild
-          className='mx-auto mb-12 flex w-fit'
-          size='sm'
-
-          leftSection={<PackageSearch />}
-        >
-          <Link href={`/order/${id}`}>View Your Order</Link>
-        </Button>
 
         {renderContent()}
       </PageContainer>

@@ -164,6 +164,10 @@ const OrderDetailsPage = async (props: {
       //   - Or move creation into a Server Action or route handler triggered by user intent.
       //   - At minimum, pass an idempotency key so repeated calls return the same session.
       //
+      // # The other concern here if we are storing the checkout session id, is that we need to
+      // # account for the expiration of the session. In other words, if the session is expired, then
+      // # we want to be able to create a new session and not get stuck with the old one.
+      //
       ///////////////////////////////////////////////////////////////////////////
 
       // Note: a value like 1.15 can't be represented exactly in binary.
