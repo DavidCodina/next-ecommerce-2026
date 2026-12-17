@@ -140,6 +140,43 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
   }
 
   /* ======================
+    renderPaymentForm()
+  ====================== */
+
+  const renderPaymentForm = () => {
+    // PayPal Payment: When you click on the PayPal button during development it will open up an overlay from sandbox.paypal.com
+    // You will be prompted for your email and password. Here the password is referring to the Personal account email
+    // and Password. You can find those here: https://developer.paypal.com/dashboard/accounts/edit/... @personal.example.com
+    if (!paid && !pending && paymentMethod === 'PayPal') {
+      return (
+        <div>
+          <PayPalScriptProvider options={{ clientId: paypalClientId }}>
+            <PrintLoadingState />
+            <PayPalButtons createOrder={handleCreatePayPalOrder} onApprove={handleApprovePayPalOrder} />
+          </PayPalScriptProvider>
+        </div>
+      )
+    }
+
+    // Stripe Payment
+    if (!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret) {
+      return (
+        <StripeForm
+          clientSecret={stripeClientSecret}
+          // ❌  orderId={order.id}
+
+          // Note: a value like 1.15 can't be represented exactly in binary.
+          // When you multiply it by 100 you end up with: 114.99999999999999.
+          // The fix: round after multiplying.
+          // ❌  priceInCents={Math.round(Number(order.totalPrice) * 100)}
+        />
+      )
+    }
+
+    return null
+  }
+
+  /* ======================
           return
   ====================== */
   // # There's still some broken responsive behavior around the second section
@@ -250,33 +287,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
             <div>{formatCurrency(totalPrice)}</div>
           </div>
 
-          {/* PayPal Payment:
-          Note: When you click on the PayPal button during development it will open up an overlay from sandbox.paypal.com
-          You will be prompted for your email and password. Here the password is referring to the Personal account email
-          and Password. You can find those here: https://developer.paypal.com/dashboard/accounts/edit/... @personal.example.com */}
-
-          {!paid && !pending && paymentMethod === 'PayPal' && (
-            <div>
-              <PayPalScriptProvider options={{ clientId: paypalClientId }}>
-                <PrintLoadingState />
-                <PayPalButtons createOrder={handleCreatePayPalOrder} onApprove={handleApprovePayPalOrder} />
-              </PayPalScriptProvider>
-            </div>
-          )}
-
-          {/* Stripe Payment */}
-
-          {!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret && (
-            <StripeForm
-              clientSecret={stripeClientSecret}
-              // ❌  orderId={order.id}
-
-              // Note: a value like 1.15 can't be represented exactly in binary.
-              // When you multiply it by 100 you end up with: 114.99999999999999.
-              // The fix: round after multiplying.
-              // ❌  priceInCents={Math.round(Number(order.totalPrice) * 100)}
-            />
-          )}
+          {renderPaymentForm()}
 
           {isAdmin && !isPaid && paymentMethod === 'CashOnDelivery' && <MarkAsPaidButton orderId={order.id} />}
 
