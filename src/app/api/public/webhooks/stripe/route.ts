@@ -194,6 +194,7 @@ export async function POST(req: NextRequest) {
     const paymentId = paymentIntentId ?? session.id
 
     // 'PENDING' is inferred from 'unpaid' but !isFailure.
+    // This is somewhat of an assumption, but it seems reasonable.
     const status = isFailure ? 'FAILED' : 'PENDING'
 
     try {

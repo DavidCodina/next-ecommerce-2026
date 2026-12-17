@@ -63,12 +63,9 @@ const PageStripePaymentStatus = async (props: PageProps) => {
 
   // Check that the session belongs to this order
   if (!checkoutSession.metadata?.orderId || checkoutSession.metadata.orderId !== order.id.toString()) {
+    // # Don't do this, or at least have a local not found.
     return notFound()
   }
-
-  // Check if payment is successful
-  const isSuccess = checkoutSession.status === 'complete' && checkoutSession.payment_status === 'paid'
-  // # Could also run a toast here indicating that !isSuccess.
 
   ///////////////////////////////////////////////////////////////////////////
   //
@@ -78,32 +75,15 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   //
   // Redirecting a pending payment to the order page is problematic.
   // In cases of delayed payment methods like SEPA Direct Debit, an order
-  // may be in a state of complete but not paid. The UI in the order/[id]
-  // page conditionally renders the payment form based on this condition:
+  // may be in a state of "complete but unpaid". Initially, the UI in
+  // the order/[id] page conditionally rendererd the payment form based
+  // on this condition:
   //
   //   !isPaid && paymentMethod === 'Stripe' && stripeClientSecret
   //
   // This invites confusion and a potential double payment attempt.
-  //
-  // Instead, treat "complete but unpaid" as its own state on THIS page.
-  // Replace the isSuccess block with something like this:
-  //
-  //   // Checkout wasn't finished: back to the order.
-  //   if (checkoutSession.status !== 'complete') return redirect(`/order/${id}`)
-  //
-  //   // 'complete' + 'unpaid' means a delayed payment method (or one that has since failed).
-  //   const isPending = checkoutSession.payment_status === 'unpaid'
-  //
-  // Then in the JSX:
-  //
-  //   <p className='mb-4 text-center'>
-  //   {isPending
-  //     ? "We've received your order. Your payment is still processing, and we'll email you if it doesn't go through."
-  //     : "Your payment was successful. We're processing your order."}
-  //   </p>
-  //
-  // This fixes the immediate problem here. However, the order/[id] page ALSO
-  // needs to know about pending payments.
+  // This has since been fixed in the order details page. Nonetheless,
+  // treat "complete but unpaid" as its own state on THIS page as well.
   //
   // # Show the "processing" message instead of redirecting when the session
   // # is complete but unpaid, and check for a saved 'FAILED' status.
@@ -111,8 +91,29 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   //
   ///////////////////////////////////////////////////////////////////////////
 
-  // ! This needs to be fixed ASAP!
-  if (!isSuccess) return redirect(`/order/${id}`)
+  // Checkout wasn't finished: back to the order.
+  if (checkoutSession.status !== 'complete') {
+    return redirect(`/order/${id}`)
+  }
+
+  const isFailure = order.paymentStatus.status === 'FAILED'
+
+  ///////////////////////////////////////////////////////////////////////////
+  //
+  // At this point, a 'complete' + 'unpaid' state often implies a pending payment.
+  // However, it could also indicate a delayed payment method that has since failed.
+  // Fortunately, we don't have to rely solely on checkoutSession.payment_status:
+  //
+  //   const isPending = !isFailure && checkoutSession.payment_status === 'unpaid'
+  //
+  // The Sripe webhook already updates the associated order.paymentStatus.status.
+  // In practice, we should never even need to realy on the second || condition,
+  // but it should get the same result.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  const isPending =
+    order.paymentStatus.status === 'PENDING' || (!isFailure && checkoutSession.payment_status === 'unpaid')
 
   /* ======================
           return
@@ -134,10 +135,13 @@ const PageStripePaymentStatus = async (props: PageProps) => {
           THANKS FOR YOUR PURCHASE
         </Title>
 
-        <p className='mb-4 text-center'>We are processing your order.</p>
+        <p className='mb-4 text-center'>
+          {/* ⚠️ Note: At present there is no sendPaymentFailureEmail({ email, orderId }) in the Stripe webhook. */}
+          {isPending
+            ? "We've received your order. Your payment is still processing, and we'll email you if it doesn't go through."
+            : "Your payment was successful. We're processing your order."}
+        </p>
 
-        {/* ⚠️ The webhook doesn't work on localhost by default. If you want 
-        to get around this you can use NGROK. */}
         <Button
           asChild
           className='mx-auto flex w-fit'

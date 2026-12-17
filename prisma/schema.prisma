@@ -244,7 +244,7 @@ model Order {
   //
   /////////////////////////
   //
-  // Why order items live in their own table
+  // Why order items live in their own table:
   //
   //   An order has a one-to-many relationship with its items: one order, many line items. 
   //   Relational databases model that with a child table that points back to the parent (order_items.orderId → orders.id). 
