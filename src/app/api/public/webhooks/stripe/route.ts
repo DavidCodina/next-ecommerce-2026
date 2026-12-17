@@ -281,9 +281,6 @@ export async function POST(req: NextRequest) {
   /* ======================
       Mark Order As Paid
   ====================== */
-  // # Technically, this is updating the order to isPaid:true and decrementing
-  // # the stock. This is often referred to as "fulfilling the order". Semantically,
-  // # updateOrderToPaid is not quite right.
 
   // We pass the amount and currency Stripe actually collected. The action
   // compares them against the order total inside a DB transaction, so a

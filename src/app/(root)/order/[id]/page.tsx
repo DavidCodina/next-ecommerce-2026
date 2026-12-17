@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 import { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { getOrderById } from '@/actions'
@@ -273,6 +275,9 @@ const OrderDetailsPage = async (props: {
         >
           ORDER DETAILS
         </Title>
+        <Link href='http://localhost:3000/order/5ec9e75a-5e4a-4885-a4a9-5bfc6c2b94c8/stripe-payment-status?session_id=cs_test_a0wHSy6K19CfGwMR20y3iDOKOXsF4d6eDj4ySxpNw0QSXpJEUITwrvyvJK'>
+          Go To Succes Page As A Test
+        </Link>
 
         <h2
           className='text-primary mt-2 text-center text-xl font-medium uppercase'

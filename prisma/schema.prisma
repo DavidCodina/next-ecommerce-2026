@@ -209,10 +209,15 @@ model Order {
   taxPrice      Decimal @db.Decimal(11, 2)
   totalPrice    Decimal @db.Decimal(11, 2)
 
+  paymentStatus Json @db.Json // ❌ paymentResult Json? @db.Json
+
+  // Once isPaid is set to true, things kind of end for this application.
+  // We do have isDelivered and deliveredAt, but those are only applied 
+  // manually by the admin. In an actual app, we'd probably want to have
+  // something like isShipped and shippedAt, as well as some kind of UI
+  // and role for the warehouse side of the operation to interact with orders.
   isPaid Boolean   @default(false)
   paidAt DateTime?
-
-  paymentStatus Json @db.Json // ❌ paymentResult Json? @db.Json
 
   isDelivered Boolean   @default(false)
   deliveredAt DateTime?
