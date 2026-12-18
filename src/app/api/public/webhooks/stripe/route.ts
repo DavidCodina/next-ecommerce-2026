@@ -17,7 +17,6 @@ import type { PaymentStatus, ShippingAddress } from '@/types'
 // ! the amount check handle it. I haven't confirmed exactly how Stripe reports those fields in that case.
 
 // # Review how the webhook behaves against 'no_payment_required'
-
 ///////////////////////////////////////////////////////////////////////////
 //
 // Test Webhooks Locally:
