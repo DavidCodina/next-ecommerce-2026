@@ -17,6 +17,7 @@ import type { PaymentStatus, ShippingAddress } from '@/types'
 // ! the amount check handle it. I haven't confirmed exactly how Stripe reports those fields in that case.
 
 // # Review how the webhook behaves against 'no_payment_required'
+
 ///////////////////////////////////////////////////////////////////////////
 //
 // Test Webhooks Locally:
@@ -144,6 +145,8 @@ export async function POST(req: NextRequest) {
   //
   // If such a payment method is used, it will first be in a state of 'checkout.session.completed' and not paid.
   // Then later another webhook request will be sent with 'checkout.session.async_payment_succeeded' and paid.
+  //
+  // See here for more on event types: https://docs.stripe.com/api/events/types
   //
   ///////////////////////////////////////////////////////////////////////////
 

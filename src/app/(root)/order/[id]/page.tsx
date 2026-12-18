@@ -1,11 +1,12 @@
 import Link from 'next/link'
-import Stripe from 'stripe'
 import { AlertCircle, PackageSearch } from 'lucide-react'
 
+import { stripe } from '@/lib/stripe'
 import { getOrderById } from '@/server-functions'
 import { getServerSessionOrThrow } from '@/server-utils'
 import { formatId } from '@/utils/formatId'
 import { SERVER_URL } from '@/lib/constants'
+
 import { Alert, Button, Page, PageContainer, Title } from '@/components'
 import { OrderDetailsTable } from './components'
 import { getOrCreateStripeCustomer } from './getOrCreateStripeCustomer'
@@ -45,10 +46,6 @@ const OrderDetailsPage = async (props: {
   // Check if is not paid and using stripe
   if (order && order.paymentMethod === 'Stripe' && !order.isPaid) {
     try {
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
-        apiVersion: '2026-11-18.endive'
-      })
-
       // session.user.stripeCustomerId can be stale (e.g. the customer was created
       // earlier in this same auth session), so the helper reads the DB, which is
       // the source of truth. Although extremely unlikely, it's also possible that
@@ -168,11 +165,16 @@ const OrderDetailsPage = async (props: {
       // #   throw new Error('Invalid order total')
       // # }
 
+      // https://docs.stripe.com/api/checkout/sessions
       const stripeCheckoutSession = await stripe.checkout.sessions.create({
         customer: stripeCustomerId,
+        // Stripe treats customer and customer_email as mutually exclusive,
+        // and passing both returns an error.
+        // ❌ customer_email: '',
+
         ///////////////////////////////////////////////////////////////////////////
         //
-        // How to restrict to cards: Dashboard (the intended way). Go to Settings → Payment methods
+        // How to restrict to cards: Dashboard (the intended way). Go to Settings →  Payments → Payment methods
         // and turn off everything except Cards. That changes your default payment method configuration,
         // which applies to all your Checkout Sessions.
         //
@@ -212,17 +214,22 @@ const OrderDetailsPage = async (props: {
         return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-status?session_id={CHECKOUT_SESSION_ID}`,
 
         client_reference_id: order.id,
-        metadata: { orderId: order.id },
+        metadata: {
+          userId: session.user.id,
+          orderId: order.id
+        },
         // Also copy orderId onto the underlying PaymentIntent, so any existing
         // payment_intent.* webhook handlers that read metadata.orderId keep working.
         payment_intent_data: {
           description: `Order ${order.id}`,
-          metadata: { orderId: order.id }
+          metadata: {
+            orderId: order.id
+          }
         }
 
         ///////////////////////////////////////////////////////////////////////////
         //
-        // You don't need success_url or cancel_url. With ui_mode: 'elements', the customer never leaves your
+        // ⚠️ You don't need success_url or cancel_url. With ui_mode: 'elements', the customer never leaves your
         // site to pay, so those two URLs don't apply. They're for hosted Checkout (the Stripe-hosted page),
         // where the customer is sent away and needs somewhere to come back to.
         //
@@ -231,8 +238,9 @@ const OrderDetailsPage = async (props: {
         //
         ///////////////////////////////////////////////////////////////////////////
 
+        // Custom Fields: https://www.youtube.com/watch?v=V9nzJXY19Hg&list=PLy1nL-pvL2M4bDg02XQr_Y68h4um-vLk3&index=20
         // custom_fields: [],
-        // customer_email: '',
+
         // automatic_tax: { enabled: true }
 
         // Sessions last 24 hours by default. If you hold inventory or the order

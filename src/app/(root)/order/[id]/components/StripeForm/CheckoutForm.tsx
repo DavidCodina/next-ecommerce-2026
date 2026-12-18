@@ -43,6 +43,7 @@ export const CheckoutForm = () => {
         console.error(result.error)
         setErrorMessage(result.error.message ?? 'An unknown error occurred.')
       }
+
       // On success, Stripe redirects to the return_url specified during stripe.checkout.sessions.create({ ... })
       // return_url: `${SERVER_URL}/order/${order.id}/stripe-payment-status?session_id={CHECKOUT_SESSION_ID}`,
     } catch (err) {

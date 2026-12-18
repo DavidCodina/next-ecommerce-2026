@@ -32,6 +32,8 @@ import type { PaymentStatus } from '@/types'
 
 // ` Task: rename all admin server actions such that 'admin' is prepended.
 // ` Task: Move all admin server actions into src/actions/admin
+
+// ` Add updatedAt to various Prisma schemas.
 //
 // # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
 //
@@ -39,25 +41,23 @@ import type { PaymentStatus } from '@/types'
 //
 // # Task 3: The PayPal flow also needs a success screen.
 //
-// # Task 4: Add updatedAt to various Prisma schemas.
-//
-// # Task 5: Review problem with Prisma Order schema:
+// # Task 4: Review problem with Prisma Order schema:
 // # user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 //
-// # Task 6: Update forms with TanStack form.
+// # Task 5: Update forms with TanStack form.
 //
-// # Task 7: Create additional nav links for admin pages.
+// # Task 6: Create additional nav links for admin pages.
 //
-// # Task 8: Have a Cron job for orphaned images on UploadThing.
+// # Task 7: Have a Cron job for orphaned images on UploadThing.
 //
-// # Task 9: Have a Cron job for orphaned carts.
+// # Task 8: Have a Cron job for orphaned carts.
 //
-// # Task 10: Potentially have a cron job for orphaned orders.
+// # Task 9: Potentially have a cron job for orphaned orders.
 // # Note in this app the order is created beforehand. However,
 // # I have also seen orders being created in the DB AFTER a
 // # successful payment (e.g., WDS at 2:54:00 - https://www.youtube.com/watch?v=iqrgggs0Qk0)
 //
-// # Task 11: Consider how you would go about changing this app so user's are NOT
+// # Task 10: Consider how you would go about changing this app so user's are NOT
 // # required to sign up just to make a purchase. First outline the current flow,
 // # and then feed it into Claude.
 //

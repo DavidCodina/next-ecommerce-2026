@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Stripe from 'stripe'
+
 import {
   AlertCircle,
   Hourglass,
@@ -9,13 +9,12 @@ import {
   RotateCw
 } from 'lucide-react'
 
+import Stripe from 'stripe'
+
+import { stripe } from '@/lib/stripe'
 import { reloadPage } from '@/server-utils'
 import { getOrderById } from '@/server-functions'
 import { Alert, Button, Page, PageContainer, Title } from '@/components'
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
-  apiVersion: '2026-11-18.endive'
-})
 
 type Params = Promise<{ id: string }>
 type SearchParams = Promise<{ session_id?: string }>
