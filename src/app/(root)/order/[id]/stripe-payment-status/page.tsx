@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 
 import { reloadPage } from '@/server-utils'
-import { getOrderById } from '@/actions'
+import { getOrderById } from '@/server-functions'
 import { Alert, Button, Page, PageContainer, Title } from '@/components'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
@@ -105,9 +105,10 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     //
     // Only report a failure that belongs to this session's payment.
     //
-    // ⚠️ Note: Stripe doesn't guarantee that the webhook arrives before or after the redirect.
+    // ⚠️ Stripe doesn't guarantee that the webhook arrives before or after the redirect.
     // However, for credit card payments, checkout.confirm() doesn't redirect until the
     // payment has succeeded, so that session is already complete + paid when the page loads.
+    //
     // isFailure starts with !isSuccess, so for a successful card payment it short-circuits
     // to false, whatever the webhook has or hasn't done.
     // A card decline never gets here, because the customer stays on your form.
@@ -120,6 +121,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     // any difference. The eventual success or failure of a delayed payment arrives days later.
     //
     ///////////////////////////////////////////////////////////////////////////
+
     const isFailure = !isSuccess && order.paymentStatus.status === 'FAILED' && order.paymentStatus.id === paymentId
 
     if (isSuccess) {
@@ -149,7 +151,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     }
 
     // At this point, we know that the checkoutSession.status === 'complete' and there's no failure
-    // associated to this session (as of yet). This means the order.paymentStatus.status is "PENDING",
+    // associated to this session (as of yet). This means the order.paymentStatus.status is likely "PENDING",
     // or simply that the webhook hasn't completed yet. In either case, it's reasonable to indicate
     // that the order is "still processing".
     return (
@@ -297,6 +299,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     // Stripe can redirect to your return_url while the session is open, so this needs to be handled.
     // 'open' lasts from creation until the session either completes or expires.
     // Our checkout session is created when the order page loads.
+    //
     // Under normal circumstances, a user isn't going to hit the /order/[id]/stripe-payment-status
     // until the order is 'complete'. However, they could conceivably manually go to this URL while
     // the session is still open. A customer can also cancel or fail on a redirect-based payment

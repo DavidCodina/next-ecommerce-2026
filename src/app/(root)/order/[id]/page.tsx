@@ -1,16 +1,16 @@
 import Link from 'next/link'
-
-import { Metadata } from 'next'
-import { notFound, redirect } from 'next/navigation'
-import { getOrderById } from '@/actions'
-import { getServerSessionOrThrow } from '@/server-utils'
 import Stripe from 'stripe'
+import { AlertCircle, PackageSearch } from 'lucide-react'
 
+import { getOrderById } from '@/server-functions'
+import { getServerSessionOrThrow } from '@/server-utils'
 import { formatId } from '@/utils/formatId'
 import { SERVER_URL } from '@/lib/constants'
-import { Page, PageContainer, Title } from '@/components'
+import { Alert, Button, Page, PageContainer, Title } from '@/components'
 import { OrderDetailsTable } from './components'
 import { getOrCreateStripeCustomer } from './getOrCreateStripeCustomer'
+
+import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Order Details'
@@ -27,26 +27,11 @@ const OrderDetailsPage = async (props: {
     id: string
   }>
 }) => {
-  const { id } = await props.params
-  const { data: order } = await getOrderById(id)
-
-  // # Brad does this. It works for now, but ultimately it may be better
-  // # to handle this differently by outputting an <Alert /> here.
-  if (!order) notFound()
-
   const session = await getServerSessionOrThrow()
-
   const isAdmin = session?.user.role === 'ADMIN'
-  const isOwner = order.userId === session?.user.id
 
-  // # Here the owner check doesn't hurt, but it should actually be in the
-  // # getOrderById() action itself (i.e., make the check at the data access layer).
-  // Redirect the user if they don't own the order
-  if (!isAdmin && !isOwner) {
-    return redirect('/forbidden')
-  }
-
-  const _shippingAddress = order.shippingAddress
+  const { id } = await props.params
+  const { data: order, message } = await getOrderById(id)
 
   /* ======================
     stripeCheckoutSession 
@@ -58,7 +43,7 @@ const OrderDetailsPage = async (props: {
   // # "Card payment is temporarily unavailable. Please try again." in place of the Stripe form.
 
   // Check if is not paid and using stripe
-  if (order.paymentMethod === 'Stripe' && !order.isPaid) {
+  if (order && order.paymentMethod === 'Stripe' && !order.isPaid) {
     try {
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
         apiVersion: '2026-11-18.endive'
@@ -264,6 +249,49 @@ const OrderDetailsPage = async (props: {
   }
 
   /* ======================
+    renderOrderDetails()
+  ====================== */
+
+  const renderOrderDetails = () => {
+    // Technically, this could be becasue 'NOT_FOUND', 'FORBIDDEN', 'INTERNAL_SERVER_ERROR', etc.
+    // In the case of 'FORBIDDEN', it's better to be opaque so you don't expose that there's an
+    // actual order for the given id.
+    // Alternatively, one could have used notFound() from next/navigation just after
+    // getOrderById(). I prefer handling all cases in the same page.
+
+    if (!order) {
+      return (
+        <Alert
+          className={`mx-auto mt-12 mb-6 w-fit max-w-200 min-w-[min(--spacing(150),100%)] items-center`}
+          leftSection={<AlertCircle className='size-6' />}
+          rightSection={
+            <Button asChild size='xs' variant='destructive' leftSection={<PackageSearch />}>
+              <Link href={`/user/orders`}>View Orders</Link>
+            </Button>
+          }
+          variant='destructive'
+        >
+          {/* The message is ALWAYS assumed to be public by the server.
+          If you want to obscure details, then do it at the server-level.
+          For example, !isAuthorized simply gets 'Resource not found.' and
+          a code of 'NOT_FOUND', rather than 'FORBIDDEN' */}
+          {message}
+        </Alert>
+      )
+    }
+
+    return (
+      <OrderDetailsTable
+        order={order}
+        stripeClientSecret={stripeClientSecret}
+        // Note: 'sb' in an identifier for sandbox accounts.
+        paypalClientId={process.env.PAYPAL_CLIENT_ID || 'sb'}
+        isAdmin={isAdmin}
+      />
+    )
+  }
+
+  /* ======================
           return
   ====================== */
 
@@ -279,9 +307,6 @@ const OrderDetailsPage = async (props: {
         >
           ORDER DETAILS
         </Title>
-        <Link href='http://localhost:3000/order/5ec9e75a-5e4a-4885-a4a9-5bfc6c2b94c8/stripe-payment-status?session_id=cs_test_a0wHSy6K19CfGwMR20y3iDOKOXsF4d6eDj4ySxpNw0QSXpJEUITwrvyvJK'>
-          Go To Succes Page As A Test
-        </Link>
 
         <h2
           className='text-primary mt-2 text-center text-xl font-medium uppercase'
@@ -292,13 +317,7 @@ const OrderDetailsPage = async (props: {
           Order: <span className='font-mono'>{formatId(id)}</span>
         </h2>
 
-        <OrderDetailsTable
-          order={order}
-          stripeClientSecret={stripeClientSecret}
-          // Note: 'sb' in an identifier for sandbox accounts.
-          paypalClientId={process.env.PAYPAL_CLIENT_ID || 'sb'}
-          isAdmin={isAdmin}
-        />
+        {renderOrderDetails()}
       </PageContainer>
     </Page>
   )

@@ -1,13 +1,11 @@
-'use server'
-// import { z } from 'zod'
+import 'server-only'
 
+// import { z } from 'zod'
 import { prisma } from '@/lib/db/prisma'
 import { codes, serializeData } from '@/utils'
 import { getServerSession } from '@/server-utils'
 
 import type { ShippingAddress } from '@/types'
-
-// # Add types here for getOrderById()
 
 function isShippingAddress(value: unknown): value is ShippingAddress {
   if (typeof value !== 'object' || value === null) {
@@ -28,15 +26,12 @@ function isShippingAddress(value: unknown): value is ShippingAddress {
 /* ========================================================================
 
 ======================================================================== */
-// # Used by OrderDetailsPage. However, it's called directly in
-// # the top-level RSC, so it may not need to be a server action.
-// #  Also Used by PageStripePaymentStatus in top-level RSC
+// Used by OrderDetailsPage and PageStripePaymentStatus.
 
-// ! We NEED authoriztion on this. The user either needs to be an admin or the owner.
 export async function getOrderById(orderId: string) {
   try {
     /* ======================
-            Auth
+          Authentication
     ====================== */
 
     const session = await getServerSession()
@@ -46,6 +41,27 @@ export async function getOrderById(orderId: string) {
         code: codes.UNAUTHORIZED,
         data: null,
         message: 'User must be authenticated.',
+        success: false
+      }
+    }
+
+    const user = session.user
+    const isAdmin = user.role === 'ADMIN'
+    const isOwner = orderId === user.id
+
+    /* ======================
+          Authorization
+    ====================== */
+    // As a best practice, it's better to be opaque here, rather than
+    // exposing that an order id is valid to a potential bad actor.
+
+    const isAuthorized = isOwner || isAdmin
+
+    if (!isAuthorized) {
+      return {
+        code: codes.NOT_FOUND,
+        data: null,
+        message: 'Resource not found.',
         success: false
       }
     }
@@ -68,7 +84,7 @@ export async function getOrderById(orderId: string) {
       return {
         code: codes.NOT_FOUND,
         data: null,
-        message: 'fail',
+        message: 'Order not found.',
         success: false
       }
     }
