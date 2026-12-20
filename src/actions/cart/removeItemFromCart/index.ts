@@ -309,3 +309,7 @@ export async function removeItemFromCart(productId: string) {
     }
   }
 }
+
+export type RemoveItemFromCartResponse = ReturnType<typeof removeItemFromCart>
+export type RemoveItemFromCartResolvedResponse = Awaited<RemoveItemFromCartResponse>
+export type RemoveItemFromCartResolvedResponseData = RemoveItemFromCartResolvedResponse['data']

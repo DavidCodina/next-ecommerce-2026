@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Loader, Trash } from 'lucide-react'
 
 import { cn } from '@/utils'
-import { deleteProductImage } from '@/actions'
+import { adminDeleteProductImage } from '@/actions'
 
 type DeleteProductImageButtonProps = React.ComponentProps<'button'> & {
   productId: string
@@ -63,7 +63,7 @@ export const DeleteProductImageButton = ({
         // data,
         message,
         success
-      } = await deleteProductImage(productId, { url })
+      } = await adminDeleteProductImage(productId, { url })
 
       if (success === true) {
         onDeleted?.({ productId, url })

@@ -165,6 +165,7 @@ export type Cart = {
 export type SafeCart = Omit<Cart, 'sessionCartId'>
 
 export type OrderItem = {
+  orderId: string
   productId: string
   slug: string
   image: string

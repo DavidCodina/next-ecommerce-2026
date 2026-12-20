@@ -5,15 +5,15 @@ import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/db/prisma'
 import { codes, formatZodErrors, serializeData } from '@/utils'
 import { getServerSession } from '@/server-utils'
-import { UpdateProductSchema, UUIDSchema } from '@/lib/validators'
+import { CreateProductSchema } from '@/lib/validators'
 
-import type { UpdateProductSchemaInput } from '@/types'
+import type { CreateProductSchemaInput } from '@/types'
 
 /* ========================================================================
 
 ======================================================================== */
 
-export async function updateProduct(productId: string, input: UpdateProductSchemaInput) {
+export async function adminCreateProduct(input: CreateProductSchemaInput) {
   try {
     /* ======================
             Auth
@@ -41,33 +41,14 @@ export async function updateProduct(productId: string, input: UpdateProductSchem
     }
 
     /* ======================
-        Validate productId
+          Validations
     ====================== */
-
-    const productIdValidationResult = UUIDSchema.safeParse(productId)
-
-    if (!productIdValidationResult.success) {
-      return {
-        code: codes.BAD_REQUEST,
-        data: null,
-        message: 'Invalid productId.',
-        success: false
-      }
-    }
-
-    /* ======================
-            Validation
-    ====================== */
-    // UpdateProductSchema is derived from CreateProductSchema, but makes
-    // all values optional, and includes a .refine() that requires at least
-    // one property to be passed. In practice, that makes this server action
-    // behave like a PATCH rather than a PUT.
 
     const {
       data: zodData,
       error: zodError,
       success: zodSuccess
-    } = UpdateProductSchema.safeParse({
+    } = CreateProductSchema.safeParse({
       name: input.name,
       slug: input.slug,
       category: input.category,
@@ -82,6 +63,7 @@ export async function updateProduct(productId: string, input: UpdateProductSchem
 
     if (zodSuccess === false) {
       const formattedZodErrors = formatZodErrors(zodError)
+
       return {
         code: codes.BAD_REQUEST,
         data: null,
@@ -92,18 +74,15 @@ export async function updateProduct(productId: string, input: UpdateProductSchem
     }
 
     /* ======================
-        Update Product
+         Create Product
     ====================== */
 
-    const updatedProduct = await prisma.product.update({
-      where: { id: productIdValidationResult.data },
-      // Prisma ignores keys whose value is `undefined`, so only the fields that
-      // were actually sent get updated. (`null` is NOT ignored, which is what we want for `banner`.)
+    const createdProduct = await prisma.product.create({
       data: zodData
     })
 
     /* ======================
-            Response
+          Response
     ====================== */
 
     // ! In this case, the caller is '/admin/products/create' and the path
@@ -111,12 +90,12 @@ export async function updateProduct(productId: string, input: UpdateProductSchem
     // ! to use revalidatePath(). However, it's probably  not needed.
     // ! Test against production build.
     revalidatePath('/admin/products')
-    const serializedProduct = serializeData(updatedProduct)
+    const serializedProduct = serializeData(createdProduct)
 
     return {
-      code: codes.UPDATED,
+      code: codes.CREATED,
       data: serializedProduct,
-      message: 'Product updated.',
+      message: 'Product created.',
       success: true
     }
   } catch (_err) {
@@ -128,3 +107,7 @@ export async function updateProduct(productId: string, input: UpdateProductSchem
     }
   }
 }
+
+export type AdminCreateProductResponse = ReturnType<typeof adminCreateProduct>
+export type AdminCreateProductResolvedResponse = Awaited<AdminCreateProductResponse>
+export type AdminCreateProductData = AdminCreateProductResolvedResponse['data']

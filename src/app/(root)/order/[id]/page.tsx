@@ -165,6 +165,8 @@ const OrderDetailsPage = async (props: {
       // #   throw new Error('Invalid order total')
       // # }
 
+      const itemSummary = order.orderItems.map((item) => `${item.qty} × ${item.name}`).join(', ')
+
       // https://docs.stripe.com/api/checkout/sessions
       const stripeCheckoutSession = await stripe.checkout.sessions.create({
         customer: stripeCustomerId,
@@ -188,13 +190,43 @@ const OrderDetailsPage = async (props: {
 
         // ❌ payment_method_types: ['card'],
 
+        // billing_address_collection: "required",
+
+        ///////////////////////////////////////////////////////////////////////////
+        //
+        // Should we itemize order.orderItms in line_items?
+        //
+        //   TL;DR: No.
+        //
+        //   Stripe charges the sum of the line items, so itemizing means the line items must add up to totalPrice.
+        //   Since the totalPrice ALREADY includes shipping and tax, we'd have to add those as extra line items.
+        //   Our database stays the source of truth either way, so itemizing mostly duplicates data into Stripe.
+        //
+        //   Itemizing adds risk too. Per-item rounding plus separate tax and shipping lines can drift from our
+        //   stored totalPrice by a cent, and Stripe will charge the sum of the lines, not your total.
+        //
+        //   When itemizing is worth it
+        //
+        //     - You want Stripe-generated invoices (invoice_creation)
+        //     - You plan to use Stripe Tax or Stripe-managed shipping rates or coupons
+        //     - Your team reconciles orders from the Stripe dashboard rather than your own admin
+        //
+        // A cheap middle ground:
+        //
+        //  Keep one line item, but put a readable summary in the description so the dashboard isn't opaque:
+        //
+        //    const itemSummary = order.orderItems.map(item => `${item.qty} × ${item.name}`).join(', ')
+        //
+        ///////////////////////////////////////////////////////////////////////////
         line_items: [
           {
             price_data: {
+              // # What happens if a user is purchasing from UK?
               currency: 'usd',
               product_data: {
-                name: `Order ${order.id}`
-                // description: ''
+                name: `Order ${order.id}`,
+                // Stripe caps description length, so truncate defensively
+                description: itemSummary.slice(0, 500)
               },
 
               unit_amount: priceInCents
@@ -222,6 +254,7 @@ const OrderDetailsPage = async (props: {
         // payment_intent.* webhook handlers that read metadata.orderId keep working.
         payment_intent_data: {
           description: `Order ${order.id}`,
+          // receipt_email: session.user.email,
           metadata: {
             orderId: order.id
           }

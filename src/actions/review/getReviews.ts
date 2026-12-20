@@ -6,7 +6,7 @@ import { codes, serializeData } from '@/utils'
 /* ========================================================================
 
 ======================================================================== */
-// Rather than explicitly creating all the types form the server action,
+// Rather than explicitly creating all the types for the server action,
 // it may actually be better to let TypeScript naturally infer everything.
 // This works well because Prisma is already typed. Otherwise, it becomes
 // tedious to create the specific typings when you have an `include` statement.

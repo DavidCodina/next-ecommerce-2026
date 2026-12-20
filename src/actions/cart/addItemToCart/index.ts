@@ -206,3 +206,7 @@ export async function addItemToCart(input: CartItem) {
     }
   }
 }
+
+export type AddItemToCartResponse = ReturnType<typeof addItemToCart>
+export type AddItemToCartResolvedResponse = Awaited<AddItemToCartResponse>
+export type AddItemToCartResolvedResponseData = AddItemToCartResolvedResponse['data']

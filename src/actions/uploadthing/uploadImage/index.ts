@@ -5,12 +5,12 @@ import { UTApi, UTFile } from 'uploadthing/server'
 import { getServerSession } from '@/server-utils'
 import { codes } from '@/utils'
 
-import type { UploadedFileData } from 'uploadthing/types'
-import type { ResponsePromise } from '@/types'
+// import type { UploadedFileData } from 'uploadthing/types'
+// import type { ResponsePromise } from '@/types'
 
-type ResponseData = UploadedFileData
-type UploadImageResponsePromise = ResponsePromise<ResponseData | null>
-type UploadImage = (formData: FormData) => UploadImageResponsePromise
+// type ResponseData = UploadedFileData
+// type UploadImageResponsePromise = ResponsePromise<ResponseData | null>
+// type UploadImage = (formData: FormData) => UploadImageResponsePromise
 
 // Note: you must also do this in next.config.ts
 // experimental: {  serverActions: { bodySizeLimit: '5mb' } }
@@ -82,7 +82,7 @@ const utapi = new UTApi() // Reads UPLOADTHING_TOKEN from the environment
 //
 ///////////////////////////////////////////////////////////////////////////
 
-export const uploadImage: UploadImage = async (formData) => {
+export const uploadImage = async (formData: FormData) => {
   try {
     /* ======================
               Auth
@@ -215,3 +215,7 @@ export const uploadImage: UploadImage = async (formData) => {
     }
   }
 }
+
+export type UploadImageResponse = ReturnType<typeof uploadImage>
+export type UploadImageResolvedResponse = Awaited<UploadImageResponse>
+export type UploadImageData = UploadImageResolvedResponse['data']

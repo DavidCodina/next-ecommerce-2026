@@ -5,13 +5,11 @@ import { codes, serializeData } from '@/utils'
 import { getServerSession } from '@/server-utils'
 // import { z } from 'zod'
 
-// # Add types here
-
 /* ========================================================================
 
 ======================================================================== */
 
-export async function updateOrderToDelivered(orderId: string) {
+export async function adminUpdateOrderToDelivered(orderId: string) {
   // # Validate orderId
 
   try {
@@ -91,3 +89,7 @@ export async function updateOrderToDelivered(orderId: string) {
     }
   }
 }
+
+export type AdminUpdateOrderToDeliveredResponse = ReturnType<typeof adminUpdateOrderToDelivered>
+export type AdminUpdateOrderToDeliveredResolvedResponse = Awaited<AdminUpdateOrderToDeliveredResponse>
+export type AdminUpdateOrderToDeliveredData = AdminUpdateOrderToDeliveredResolvedResponse['data']

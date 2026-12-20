@@ -10,7 +10,7 @@ import { Trash } from 'lucide-react'
 import { useUploadThing } from '@/lib/uploadthing'
 import { cn, formatZodErrors, stripObjectOf } from '@/utils'
 
-import { updateProduct } from '@/actions'
+import { adminUpdateProduct } from '@/actions'
 import { UpdateProductFormSchema } from '@/lib/validators'
 import { Button, Checkbox, ImageWithFallback, Input, Textarea } from '@/components'
 import { createPendingFile, sanitizeDigits, sanitizePrice, validateImageFile } from '../../utils'
@@ -329,7 +329,7 @@ export const UpdateProductForm = ({ product }: UpdateProductFormProps) => {
           // # errors,
           message,
           success
-        } = await updateProduct(product.id, updateProductInput)
+        } = await adminUpdateProduct(product.id, updateProductInput)
 
         if (success !== true) {
           // # Optional: delete the files we uploaded, otherwise they're orphaned.

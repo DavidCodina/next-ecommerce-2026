@@ -35,8 +35,6 @@ const CreateOrderSchema = z.object({
   shippingAddress: ShippingAddressSchema
 })
 
-// # Add types here...
-
 /* ========================================================================
 
 ======================================================================== */
@@ -284,3 +282,7 @@ export const createOrder = async () => {
     }
   }
 }
+
+export type CreateOrderResponse = ReturnType<typeof createOrder>
+export type CreateOrderResolvedResponse = Awaited<CreateOrderResponse>
+export type CreateOrderResolvedResponseData = CreateOrderResolvedResponse['data']

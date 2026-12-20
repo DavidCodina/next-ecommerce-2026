@@ -5,8 +5,6 @@ import { prisma } from '@/lib/db/prisma'
 import { codes, serializeData } from '@/utils'
 import { getServerSession } from '@/server-utils'
 
-// # Add types here
-
 /* ========================================================================
 
 ======================================================================== */
@@ -16,7 +14,7 @@ import { getServerSession } from '@/server-utils'
 // mark an order as archived or soft delete an order, but outright
 // deleting an order is a bad idea.
 
-export async function deleteOrderById(orderId: string) {
+export async function adminDeleteOrderById(orderId: string) {
   // # Validate orderId
 
   try {
@@ -76,3 +74,7 @@ export async function deleteOrderById(orderId: string) {
     }
   }
 }
+
+export type AdminDeleteOrderByIdResponse = ReturnType<typeof adminDeleteOrderById>
+export type AdminDeleteOrderByIdResolvedResponse = Awaited<AdminDeleteOrderByIdResponse>
+export type AdminDeleteOrderByIdResolvedResponseData = AdminDeleteOrderByIdResolvedResponse['data']

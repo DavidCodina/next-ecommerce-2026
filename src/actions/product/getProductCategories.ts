@@ -31,3 +31,7 @@ export const getProductCategories = async () => {
     }
   }
 }
+
+export type GetProductCategoriesResponse = ReturnType<typeof getProductCategories>
+export type GetProductCategoriesResolvedResponse = Awaited<GetProductCategoriesResponse>
+export type GetProductCategoriesResolvedResponseData = GetProductCategoriesResolvedResponse['data']

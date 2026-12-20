@@ -10,8 +10,8 @@ import type { PaymentStatus } from '@/types'
 // webhook and approvePayPalOrder() server action..
 import { updateOrderToPaid } from '@/server-functions'
 
-type UpdatedOrderData = Awaited<ReturnType<typeof updateOrderToPaid>>['data']
-type UpdateOrderNonNullableData = NonNullable<UpdatedOrderData>
+// type UpdatedOrderData = Awaited<ReturnType<typeof updateOrderToPaid>>['data']
+// type UpdateOrderNonNullableData = NonNullable<UpdatedOrderData>
 
 /* ========================================================================
 
@@ -141,7 +141,7 @@ export async function adminUpdateOrderToPaid({
     ====================== */
 
     // Already serialized inside updateOrderToPaid(), but TypeScript still thinks it could be null.
-    const serializedData = result.data as UpdateOrderNonNullableData
+    const serializedData = result.data // ! as UpdateOrderNonNullableData
 
     return {
       code: codes.UPDATED,
@@ -161,3 +161,7 @@ export async function adminUpdateOrderToPaid({
     }
   }
 }
+
+export type AdminUpdateOrderToPaidResponse = ReturnType<typeof adminUpdateOrderToPaid>
+export type AdminUpdateOrderToPaidResolvedResponse = Awaited<AdminUpdateOrderToPaidResponse>
+export type AdminUpdateOrderToPaidResolvedResponseData = AdminUpdateOrderToPaidResolvedResponse['data']

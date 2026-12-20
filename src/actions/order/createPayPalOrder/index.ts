@@ -188,3 +188,7 @@ export async function createPayPalOrder(orderId: string) {
     }
   }
 }
+
+export type CreatePayPalOrderResponse = ReturnType<typeof createPayPalOrder>
+export type CreatePayPalOrderResolvedResponse = Awaited<CreatePayPalOrderResponse>
+export type CreatePayPalOrderResolvedResponseData = CreatePayPalOrderResolvedResponse['data']

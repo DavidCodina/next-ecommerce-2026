@@ -13,7 +13,7 @@ const utapi = new UTApi()
 
 ======================================================================== */
 
-export const deleteBannerImage = async (productId: string) => {
+export const adminDeleteBannerImage = async (productId: string) => {
   try {
     /* ======================
             Auth
@@ -200,3 +200,7 @@ export const deleteBannerImage = async (productId: string) => {
     }
   }
 }
+
+export type AdminDeleteBannerImageResponse = ReturnType<typeof adminDeleteBannerImage>
+export type AdminDeleteBannerImageResolvedResponse = Awaited<AdminDeleteBannerImageResponse>
+export type AdminDeleteBannerImageData = AdminDeleteBannerImageResolvedResponse['data']

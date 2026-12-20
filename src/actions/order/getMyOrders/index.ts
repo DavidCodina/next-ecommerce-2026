@@ -86,3 +86,7 @@ export const getMyOrders = async ({ limit = Infinity, page = 1 }: { limit?: numb
     }
   }
 }
+
+export type GetMyOrdersResponse = ReturnType<typeof getMyOrders>
+export type GetMyOrdersResolvedResponse = Awaited<GetMyOrdersResponse>
+export type GetMyOrdersResolvedResponseData = GetMyOrdersResolvedResponse['data']

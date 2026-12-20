@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { BadgeDollarSign, Barcode, CreditCard, Users } from 'lucide-react'
 
-import { getOrderSummary } from '@/actions'
+import { adminGetOrderSummary } from '@/actions'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatNumber } from '@/utils/formatNumber'
 import { formatDateTime } from '@/utils/formatDateTime'
@@ -42,7 +42,7 @@ const PageAdmin = async () => {
     data: summary,
     // message,
     success
-  } = await getOrderSummary()
+  } = await adminGetOrderSummary()
 
   /* ======================
        renderDashboard()

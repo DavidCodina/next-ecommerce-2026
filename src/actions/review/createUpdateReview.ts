@@ -154,3 +154,7 @@ export async function createUpdateReview(input: CreateReviewSchemaInput) {
     }
   }
 }
+
+export type CreateUpdateReviewResponse = ReturnType<typeof createUpdateReview>
+export type CreateUpdateReviewResolvedResponse = Awaited<CreateUpdateReviewResponse>
+export type CreateUpdateReviewData = CreateUpdateReviewResolvedResponse['data']

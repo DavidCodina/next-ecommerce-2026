@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
-import { deleteOrderById } from '@/actions'
+import { adminDeleteOrderById } from '@/actions'
 import { DeleteDialog } from '@/components/DeleteDialog'
 import type { DeleteDialogProps } from '@/components/DeleteDialog'
 
@@ -32,7 +32,7 @@ export const DeleteOrderDialog = ({ deleteId, ...otherProps }: DeleteOrderDialog
       }
       {...otherProps}
       onDelete={async () => {
-        const { success, message } = await deleteOrderById(deleteId)
+        const { success, message } = await adminDeleteOrderById(deleteId)
         if (success !== true) {
           toast.error(message)
         } else {

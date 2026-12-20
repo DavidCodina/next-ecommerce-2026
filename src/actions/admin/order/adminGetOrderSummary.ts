@@ -16,7 +16,7 @@ type SalesDataType = {
 
 ======================================================================== */
 
-export const getOrderSummary = async () => {
+export const adminGetOrderSummary = async () => {
   try {
     const session = await getServerSession()
 
@@ -100,3 +100,7 @@ export const getOrderSummary = async () => {
     }
   }
 }
+
+export type AdminGetOrderSummaryResponse = ReturnType<typeof adminGetOrderSummary>
+export type AdminGetOrderSummaryResolvedResponse = Awaited<AdminGetOrderSummaryResponse>
+export type AdminGetOrderSummaryResolvedResponseData = AdminGetOrderSummaryResolvedResponse['data']

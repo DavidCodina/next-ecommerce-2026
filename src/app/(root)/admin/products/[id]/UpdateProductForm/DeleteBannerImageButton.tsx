@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Loader, Trash } from 'lucide-react'
 
 import { cn } from '@/utils'
-import { deleteBannerImage } from '@/actions'
+import { adminDeleteBannerImage } from '@/actions'
 
 type DeleteBannerImageButtonProps = React.ComponentProps<'button'> & {
   isFeatured: boolean
@@ -63,7 +63,7 @@ export const DeleteBannerImageButton = ({
         // data,
         message,
         success
-      } = await deleteBannerImage(productId)
+      } = await adminDeleteBannerImage(productId)
 
       if (success === true) {
         onDeleted?.({ productId })

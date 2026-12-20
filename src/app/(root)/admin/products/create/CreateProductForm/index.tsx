@@ -8,7 +8,7 @@ import { Trash } from 'lucide-react'
 
 import { useUploadThing } from '@/lib/uploadthing'
 import { cn, formatZodErrors } from '@/utils'
-import { createProduct } from '@/actions'
+import { adminCreateProduct } from '@/actions'
 import { CreateProductFormSchema } from '@/lib/validators'
 import { Button, Checkbox, Input, Textarea } from '@/components'
 import { createPendingFile, sanitizeDigits, sanitizePrice, validateImageFile } from '../../utils'
@@ -221,7 +221,7 @@ export const CreateProductForm = () => {
           errors,
           message,
           success
-        } = await createProduct(createProductInput)
+        } = await adminCreateProduct(createProductInput)
 
         if (success !== true) {
           // # Optional: delete the files we uploaded, otherwise they're orphaned.

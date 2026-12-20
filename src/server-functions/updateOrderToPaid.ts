@@ -29,10 +29,7 @@ import type { PaymentStatus } from '@/types'
 
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
-
-// ` Task: rename all admin server actions such that 'admin' is prepended.
-// ` Task: Move all admin server actions into src/actions/admin
-
+//
 // ` Add updatedAt to various Prisma schemas.
 //
 // # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().

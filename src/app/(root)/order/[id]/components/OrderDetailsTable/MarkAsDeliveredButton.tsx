@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { UserCog } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components'
-import { updateOrderToDelivered } from '@/actions'
+import { adminUpdateOrderToDelivered } from '@/actions'
 
 /* ========================================================================
 
@@ -23,7 +23,7 @@ export const MarkAsDeliveredButton = ({ orderId }: { orderId: string }) => {
     if (isPending) return
 
     startTransition(async () => {
-      const { message, success } = await updateOrderToDelivered(orderId)
+      const { message, success } = await adminUpdateOrderToDelivered(orderId)
       if (success !== true) {
         toast.error(message)
       } else {

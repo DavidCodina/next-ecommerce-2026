@@ -79,3 +79,7 @@ export const getImages = async () => {
     }
   }
 }
+
+export type GetImagesResponse = ReturnType<typeof getImages>
+export type GetImagesResolvedResponse = Awaited<GetImagesResponse>
+export type GetImagesData = GetImagesResolvedResponse['data']

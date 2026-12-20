@@ -16,7 +16,7 @@ const InputSchema = z.object({ url: z.url() })
 
 ======================================================================== */
 
-export const deleteProductImage = async (productId: string, input: { url: string }) => {
+export const adminDeleteProductImage = async (productId: string, input: { url: string }) => {
   try {
     /* ======================
             Auth
@@ -273,3 +273,7 @@ export const deleteProductImage = async (productId: string, input: { url: string
     }
   }
 }
+
+export type AdminDeleteProductImageResponse = ReturnType<typeof adminDeleteProductImage>
+export type AdminDeleteProductImageResolvedResponse = Awaited<AdminDeleteProductImageResponse>
+export type AdminDeleteProductImageData = AdminDeleteProductImageResolvedResponse['data']

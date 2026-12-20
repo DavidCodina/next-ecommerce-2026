@@ -17,7 +17,7 @@ const utapi = new UTApi()
 // perspective that could be bad. Instead, mark the product as archived,
 // or move it to a archived_products table.
 
-export async function deleteProductById(productId: string) {
+export async function adminDeleteProductById(productId: string) {
   try {
     /* ======================
             Auth
@@ -164,3 +164,7 @@ export async function deleteProductById(productId: string) {
     }
   }
 }
+
+export type AdminDeleteProductByIdResponse = ReturnType<typeof adminDeleteProductById>
+export type AdminDeleteProductByIdResolvedResponse = Awaited<AdminDeleteProductByIdResponse>
+export type AdminDeleteProductByIdData = AdminDeleteProductByIdResolvedResponse['data']

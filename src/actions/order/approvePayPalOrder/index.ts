@@ -272,3 +272,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     }
   }
 }
+
+export type ApprovePayPalOrderResponse = ReturnType<typeof approvePayPalOrder>
+export type ApprovePayPalOrderResolvedResponse = Awaited<ApprovePayPalOrderResponse>
+export type ApprovePayPalOrderResolvedResponseData = ApprovePayPalOrderResolvedResponse['data']
