@@ -147,3 +147,7 @@ export async function getAllProducts({
     }
   }
 }
+
+export type GetAllProductsResponse = ReturnType<typeof getAllProducts>
+export type GetAllProductsResolvedResponse = Awaited<GetAllProductsResponse>
+export type GetAllProductsResolvedResponseData = GetAllProductsResolvedResponse['data']

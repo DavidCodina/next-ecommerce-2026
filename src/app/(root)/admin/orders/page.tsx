@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { getAllOrders } from '@/server-functions'
+import { adminGetAllOrders } from '@/server-functions'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatDateTime } from '@/utils/formatDateTime'
 import { formatId } from '@/utils/formatId'
@@ -48,7 +48,7 @@ const PageAdminOrders = async (props: PageProps) => {
     data,
     // message,
     success
-  } = await getAllOrders({
+  } = await adminGetAllOrders({
     // limit: 1 // Defaults to Infinity
     page: pageAsNumber,
     query: query

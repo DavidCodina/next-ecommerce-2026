@@ -35,3 +35,7 @@ export async function getProductBySlug(slug: string) {
     }
   }
 }
+
+export type GetProductBySlugResponse = ReturnType<typeof getProductBySlug>
+export type GetProductBySlugResolvedResponse = Awaited<GetProductBySlugResponse>
+export type GetProductBySlugResolvedResponseData = GetProductBySlugResolvedResponse['data']

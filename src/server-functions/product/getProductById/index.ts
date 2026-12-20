@@ -60,3 +60,7 @@ export async function getProductById(productId: string) {
     }
   }
 }
+
+export type GetProductByIdResponse = ReturnType<typeof getProductById>
+export type GetProductByIdResolvedResponse = Awaited<GetProductByIdResponse>
+export type GetProductByIdResolvedResponseData = GetProductByIdResolvedResponse['data']

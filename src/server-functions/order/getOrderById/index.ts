@@ -158,3 +158,7 @@ export async function getOrderById(orderId: string) {
     }
   }
 }
+
+export type GetOrderByIdResponse = ReturnType<typeof getOrderById>
+export type GetOrderByIdResolvedResponse = Awaited<GetOrderByIdResponse>
+export type GetOrderByIdResolvedResponseData = GetOrderByIdResolvedResponse['data']

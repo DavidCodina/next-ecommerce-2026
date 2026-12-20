@@ -1,1 +1,1 @@
-export * from './getAllOrders'
+export * from './adminGetAllOrders'

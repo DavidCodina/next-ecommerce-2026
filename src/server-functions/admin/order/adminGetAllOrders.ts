@@ -6,9 +6,8 @@ import { prisma } from '@/lib/db/prisma'
 import { codes, serializeData } from '@/utils'
 import { getServerSession } from '@/server-utils'
 
-type GetAllOrdersInput = {
+type AdminGetAllOrdersInput = {
   page: number
-
   limit?: number
   query?: string
 }
@@ -18,7 +17,7 @@ type GetAllOrdersInput = {
 ======================================================================== */
 // Todo: validate limit and page
 
-export const getAllOrders = async ({ limit = Infinity, page = 1, query }: GetAllOrdersInput) => {
+export const adminGetAllOrders = async ({ limit = Infinity, page = 1, query }: AdminGetAllOrdersInput) => {
   // Ultimately, this shouldn't be necessary after the Zod validation is implemented.
   // However, at present this is still a good idea failsafe to have.
   limit = typeof limit === 'number' && !isNaN(limit) ? limit : Infinity
@@ -132,3 +131,7 @@ export const getAllOrders = async ({ limit = Infinity, page = 1, query }: GetAll
     }
   }
 }
+
+export type AdminGetAllOrdersResponse = ReturnType<typeof adminGetAllOrders>
+export type AdminGetAllOrdersResolvedResponse = Awaited<AdminGetAllOrdersResponse>
+export type AdminGetAllOrdersResolvedResponseData = AdminGetAllOrdersResolvedResponse['data']

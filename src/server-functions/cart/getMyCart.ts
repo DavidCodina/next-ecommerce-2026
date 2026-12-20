@@ -118,3 +118,7 @@ export const getMyCart = async () => {
     }
   }
 }
+
+export type GetMyCartResponse = ReturnType<typeof getMyCart>
+export type GetMyCartResolvedResponse = Awaited<GetMyCartResponse>
+export type GetMyCartResolvedResponseData = GetMyCartResolvedResponse['data']
