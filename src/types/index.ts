@@ -208,6 +208,8 @@ export type Order = {
   id: string
   userId: string
   shippingAddress: ShippingAddress
+
+  stripeCheckoutSessionId: string | null
   paymentMethod: string
   paymentStatus: PaymentStatus
   itemsPrice: string

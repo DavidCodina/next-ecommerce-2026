@@ -209,7 +209,8 @@ model Order {
   taxPrice      Decimal @db.Decimal(11, 2)
   totalPrice    Decimal @db.Decimal(11, 2)
 
-  paymentStatus Json @db.Json // ❌ paymentResult Json? @db.Json
+  stripeCheckoutSessionId String?
+  paymentStatus           Json    @db.Json // ❌ paymentResult Json? @db.Json
 
   // Once isPaid is set to true, things kind of end for this application.
   // We do have isDelivered and deliveredAt, but those are only applied 

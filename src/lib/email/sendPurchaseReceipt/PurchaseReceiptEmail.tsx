@@ -45,6 +45,7 @@ PurchaseReceiptEmail.PreviewProps = {
       email: 'david@example.com'
     },
     paymentMethod: 'Stripe',
+    stripeCheckoutSessionId: null,
     shippingAddress: {
       fullName: 'David Codina',
       streetAddress: '123 Main st',
