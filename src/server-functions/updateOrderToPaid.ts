@@ -34,7 +34,8 @@ import type { PaymentStatus } from '@/types'
 //
 // # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
 //
-// # Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
+// ! Critical
+// ! Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
 //
 // # Task 3: The PayPal flow also needs a success screen.
 //
@@ -57,6 +58,8 @@ import type { PaymentStatus } from '@/types'
 // # Task 10: Consider how you would go about changing this app so user's are NOT
 // # required to sign up just to make a purchase. First outline the current flow,
 // # and then feed it into Claude.
+//
+// # Consider rate limiting - look into Upstash.
 //
 ///////////////////////////////////////////////////////////////////////////
 
