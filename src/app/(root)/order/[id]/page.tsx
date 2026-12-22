@@ -40,7 +40,7 @@ const OrderDetailsPage = async (props: {
 
   let stripeClientSecret: string | null = null
   let stripeInitializationFailed = false
-  let stripePaymentIsProcessing = false
+  let stripePaymentIsPending = false
 
   // ⚠️ Regarding isOwner: an admin viewing the order does not need a checkout session.
   if (order && isOwner && order.paymentMethod === 'Stripe' && !order.isPaid) {
@@ -62,14 +62,27 @@ const OrderDetailsPage = async (props: {
       //    https://docs.stripe.com/api/checkout/sessions
       //    "We recommend creating a new Session each time your customer attempts to pay."
       //
+      // However, Stripe's sentence is about each payment attempt. It doesn't say a page render counts as an attempt.
+      // A customer who reloads the order page hasn't attempted anything new, so reusing an open session fits that
+      // wording as well as creating a new one does.
+      //
       ///////////////////////////////////////////////////////////////////////////
 
-      const result = await getOrCreateStripeCheckoutSession(order)
+      const stripeCheckoutSession = await getOrCreateStripeCheckoutSession(order)
 
-      if (result.status === 'ready') {
-        stripeClientSecret = result.clientSecret
-      } else if (result.status === 'processing') {
-        stripePaymentIsProcessing = true
+      stripeClientSecret = stripeCheckoutSession.client_secret
+
+      if (stripeCheckoutSession.status === 'complete') {
+        const paymentIntent = stripeCheckoutSession.payment_intent
+
+        const paymentFailed =
+          paymentIntent !== null &&
+          typeof paymentIntent === 'object' &&
+          (paymentIntent?.status === 'requires_payment_method' || paymentIntent?.status === 'canceled')
+
+        if (!paymentFailed) {
+          stripePaymentIsPending = true
+        }
       }
     } catch (err) {
       console.error('Stripe checkout initialization failed:', err)
@@ -115,7 +128,7 @@ const OrderDetailsPage = async (props: {
         isOwner={isOwner}
 
         stripeClientSecret={stripeClientSecret}
-        stripePaymentIsProcessing={stripePaymentIsProcessing}
+        stripePaymentIsPending={stripePaymentIsPending}
         stripeInitializationFailed={stripeInitializationFailed}
 
         // Note: 'sb' in an identifier for sandbox accounts.

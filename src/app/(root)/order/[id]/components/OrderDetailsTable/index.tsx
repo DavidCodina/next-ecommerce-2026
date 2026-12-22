@@ -22,7 +22,7 @@ type OrderDetailsTableProps = {
   isAdmin: boolean
   isOwner: boolean // i.e., is the order owner.
   stripeClientSecret: string | null
-  stripePaymentIsProcessing: boolean
+  stripePaymentIsPending: boolean
   stripeInitializationFailed: boolean
 }
 
@@ -49,7 +49,7 @@ export const OrderDetailsTable = ({
   isAdmin,
   isOwner,
   stripeClientSecret,
-  stripePaymentIsProcessing,
+  stripePaymentIsPending,
   // # In this case, we actually have a genuine reason to notifiy the user
   // # that we were unable to generate the Stripe form.
   // # "Card payment is temporarily unavailable. Please try again." in place of the Stripe form.
@@ -122,7 +122,7 @@ export const OrderDetailsTable = ({
       )
     }
 
-    if (pending || stripePaymentIsProcessing) {
+    if (pending || stripePaymentIsPending) {
       return (
         <Badge className='ml-auto flex' variant='info'>
           Pending...
