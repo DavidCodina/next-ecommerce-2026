@@ -179,25 +179,18 @@ export const OrderDetailsTable = ({
       )
     }
 
-    ///////////////////////////////////////////////////////////////////////////
-    //
     // Stripe Payment:
-    //
-    // getOrCreateStripeCheckoutSession() has its own internal check that infers whether or not
-    // a payment is processing (i.e., existingSession?.status === 'complete' && !paymentFailed).
-    // For the most part, it's unnecessary here because we already have access to order.paymentStatus.status,
-    // which can be "PENDING". However, that value also depends on the Sripe webhook. On the other hand,
-    // stripePaymentIsProcessing is derived directly from a call to stripe.checkout.sessions.retrieve().
-    // In any case, both !pending and !stripePaymentIsProcessing should compliment each other, assuming
-    // the webhook has been implemented correctly.
-    //
-    // Admittedly, it's a little confusing having two sources of truth to indicate a delayed payment method,
-    // but they should both be pointing to the same underlying truth.
-    //
-    ///////////////////////////////////////////////////////////////////////////
+    // Note: getOrCreateStripeCheckoutSession() can return { status: 'processing', clientSecret: null },
+    // so stripeClientSecret being truthy already means "not processing" already.
+    // Previously, we also had a !pending check here. However, the presence of stripeClientSecret as an
+    // inferred !pending is more trustworthy than the database derived !pending. Why? It's computed directly
+    // from Stripe's current state, while paymentStatus is from the database that depends on webhook timing and order.
 
-    if (!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret && !stripePaymentIsProcessing) {
-      return <StripeForm clientSecret={stripeClientSecret} />
+    if (!paid && paymentMethod === 'Stripe' && stripeClientSecret) {
+      // Why key={stripeClientSecret}? If the session is ever replaced (e.g. after a router.refresh()), the new client
+      // secret forces a clean remount. Stripe's React providers treat the client secret as fixed after initialization,
+      // so give it a key to force remounting.
+      return <StripeForm key={stripeClientSecret} clientSecret={stripeClientSecret} />
     }
 
     return null
@@ -211,7 +204,7 @@ export const OrderDetailsTable = ({
 
   return (
     <div className='grid md:grid-cols-3 md:gap-5'>
-      <section className='overlow-x-auto col-span-2 space-y-4'>
+      <section className='col-span-2 space-y-4 overflow-x-auto'>
         {/* =====================
           Card 1: Payment Method
         ===================== */}
@@ -234,8 +227,8 @@ export const OrderDetailsTable = ({
           <p>{shippingAddress.fullName}</p>
 
           <p>
-            {shippingAddress.streetAddress}, {shippingAddress.city}
-            {shippingAddress.postalCode}, {shippingAddress.country}
+            {shippingAddress.streetAddress}, {shippingAddress.city}, {shippingAddress.postalCode},{' '}
+            {shippingAddress.country}
           </p>
 
           {isDelivered && deliveredAt !== null ? (
@@ -270,7 +263,7 @@ export const OrderDetailsTable = ({
                 orderItems.map((item) => (
                   <TableRow key={item.slug}>
                     <TableCell>
-                      <Link href={`/product/{item.slug}`} className='flex items-center'>
+                      <Link href={`/product/${item.slug}`} className='flex items-center'>
                         <ImageWithFallback src={item.image} alt={item.name} width={50} height={50} />
                         <span className='px-2'>{item.name}</span>
                       </Link>

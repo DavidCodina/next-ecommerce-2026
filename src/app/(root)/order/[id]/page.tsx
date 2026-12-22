@@ -45,10 +45,20 @@ const OrderDetailsPage = async (props: {
   // ⚠️ Regarding isOwner: an admin viewing the order does not need a checkout session.
   if (order && isOwner && order.paymentMethod === 'Stripe' && !order.isPaid) {
     try {
+      ///////////////////////////////////////////////////////////////////////////
+      //
       // This returns StripeCheckout - not full Stripe checkout session:
       // type StripeCheckout = { status: 'ready'; clientSecret: string } | { status: 'processing' }
       // It can also potentially throw if the internal stripe.checkout.sessions.retrieve() fails
       // for a reason other than code === 'resource_missing'
+      //
+      // Note: Plenty of solid production systems just create a fresh session each time and let the old ones expire.
+      // That was the approach used by the original Traversy Media eCommerce tutorial. It's tolerable but sloppy.
+      // Unused sessions cost nothing, expire on their own, and don't create a PaymentIntent until the customer submits.
+      // This version instead uses an order.stripeCheckoutSessionId to maximize session reusability.
+      //
+      ///////////////////////////////////////////////////////////////////////////
+
       const result = await getOrCreateStripeCheckoutSession(order)
 
       if (result.status === 'ready') {

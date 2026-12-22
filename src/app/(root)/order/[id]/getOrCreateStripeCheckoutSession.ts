@@ -11,7 +11,7 @@ import type { GetOrderByIdResolvedResponseData } from '@/server-functions/order/
 type Order = NonNullable<GetOrderByIdResolvedResponseData>
 
 // Don't reuse an open session that's about to expire, or it could die while the customer is typing.
-const MIN_REUSE_SECONDS_LEFT = 30 * 60
+const MIN_REUSE_SECONDS_LEFT = 30 * 60 // 30 minutes
 
 // Returns null if Stripe no longer knows the ID (e.g. you switched API keys).
 // Any other error is rethrown, so a network blip never leads to a second session.
@@ -240,6 +240,8 @@ export const getOrCreateStripeCheckoutSession = async (
   //  2. If there never was a previousSessionId.
   //  3. If the existingSession?.status was neither 'open' nor 'complete' (i.e., it was 'expired').
   //  4. If the existingSession simply doesn't exist (i.e., the rare case of code === 'resource_missing')
+  //  5. If the existingSession was 'open' but unusable (wrong amount or ui_mode, no client_secret,
+  //     or less than MIN_REUSE_SECONDS_LEFT remaining). It was expired in Step 1, so we fall through here.
   //
   ///////////////////////////////////////////////////////////////////////////
 
