@@ -4,13 +4,16 @@ import { stripe } from '@/lib/stripe'
 import { prisma } from '@/lib/db/prisma'
 import { getOrCreateStripeCustomer } from './getOrCreateStripeCustomer'
 import { SERVER_URL } from '@/lib/constants'
-import Stripe from 'stripe'
 
+import type Stripe from 'stripe'
 import type { GetOrderByIdResolvedResponseData } from '@/server-functions/order/getOrderById'
 
 type Order = NonNullable<GetOrderByIdResolvedResponseData>
 
-// ✅ Returns null if Stripe no longer knows the ID (e.g. you switched API keys).
+// Don't reuse an open session that's about to expire, or it could die while the customer is typing.
+const MIN_REUSE_SECONDS_LEFT = 30 * 60
+
+// Returns null if Stripe no longer knows the ID (e.g. you switched API keys).
 // Any other error is rethrown, so a network blip never leads to a second session.
 const retrieveCheckoutSession = async (sessionId: string): Promise<Stripe.Response<Stripe.Checkout.Session> | null> => {
   try {
@@ -26,6 +29,45 @@ const retrieveCheckoutSession = async (sessionId: string): Promise<Stripe.Respon
       return null
     }
     throw err
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////
+//
+// Concurrent expire() calls can fail. Stripe returns an error when you expire a session
+// that is already expired or not in an expirable state. If two tabs hit the mismatch path
+// together, the second one throws and the user sees the "unavailable" state until they reload.
+// This is rare, since totals shouldn't change, but a small wrapper fixes it.
+//
+// Stripe throws if you try to expire a session that is already expired. Suppose two tabs both load
+// the page and both find the same unusable open session. Tab A expires it fine. Tab B's expire() then
+// throws, even though the goal (session gone) is already achieved. The helper handles this in the
+// catch by re-fetching the session:
+//
+//   - If it's expired, someone else already did the job, so it swallows the error and carries on.
+//
+//   - If it's anything else, it rethrows. The important case is complete: the customer just paid.
+//     You must not create a second session then, so the error should stop things.
+//
+// When would this ever occur? Could this throw?
+//
+//   When: the session is open but can't be reused. That means the order total changed after the session
+//   was created (for example an admin edit), the stored session was created with a different ui_mode
+//   (say, from before you switched to elements), it has no client secret, or it's within 30 minutes
+//   of expiring once you add change 1.
+//
+//   Can it throw: yes. After the helper's special case, it throws on network errors, or if the session
+//   just completed. You don't need your own try/catch, because the page's catch turns any throw into
+//   stripeInitializationFailed. That is the right outcome: show "unavailable" rather than create a second session.
+//
+///////////////////////////////////////////////////////////////////////////
+
+const expireCheckoutSession = async (id: string) => {
+  try {
+    await stripe.checkout.sessions.expire(id)
+  } catch (err) {
+    const current = await retrieveCheckoutSession(id)
+    if (current?.status !== 'expired') throw err // e.g. it just completed
   }
 }
 
@@ -113,8 +155,8 @@ export const getOrCreateStripeCheckoutSession = async (
   // Note: a value like 1.15 can't be represented exactly in binary.
   // When you multiply it by 100 you end up with: 114.99999999999999.
   // The fix: round after multiplying.
-
   const priceInCents = Math.round(Number(order.totalPrice) * 100)
+
   const previousSessionId = order.stripeCheckoutSessionId
 
   /* ======================
@@ -127,20 +169,19 @@ export const getOrCreateStripeCheckoutSession = async (
     // If the session is 'open', has the correct amount_total, and
     // the correct ui_mode,  then go ahead and use that session.
     if (existingSession && existingSession?.status === 'open') {
+      const secondsLeft = existingSession.expires_at - Math.floor(Date.now() / 1000)
+
       if (
         existingSession.amount_total === priceInCents &&
         existingSession.ui_mode === 'elements' &&
-        existingSession.client_secret
+        existingSession.client_secret &&
+        secondsLeft > MIN_REUSE_SECONDS_LEFT
       ) {
-        // ! Why not just return session here..................................
         return { status: 'ready', clientSecret: existingSession.client_secret }
       }
 
-      // # When would this ever occur?
-      // # Could this throw an error? Do we need to wrap in try/catch?
-      // # If it does throw, the error will bubble up to the outer consuming context.
       // Otherwise, expire the session?
-      await stripe.checkout.sessions.expire(existingSession.id)
+      await expireCheckoutSession(existingSession.id)
     }
 
     // Block the creation of a new session, unless the payment behind it failed.
@@ -175,6 +216,7 @@ export const getOrCreateStripeCheckoutSession = async (
       ///////////////////////////////////////////////////////////////////////////
 
       const paymentFailed =
+        paymentIntent !== null &&
         typeof paymentIntent === 'object' &&
         (paymentIntent?.status === 'requires_payment_method' || paymentIntent?.status === 'canceled')
 
@@ -182,8 +224,6 @@ export const getOrCreateStripeCheckoutSession = async (
       // In such cases, we DO NOT want to create a new session. Instead, pass back a status:'processing' to be
       // used in the consuming context.
       if (!paymentFailed) {
-        // ! Why not just return null here...
-        // ! We don't need to know that the reason is processing.
         return { status: 'processing', clientSecret: null }
       }
     }
@@ -342,6 +382,10 @@ export const getOrCreateStripeCheckoutSession = async (
     }
   )
 
+  if (!created.client_secret) {
+    throw new Error('Stripe returned no client secret.')
+  }
+
   /* ======================
   Step 3: Save the ID, but only if nobody else changed it in the meantime.
   ====================== */
@@ -359,16 +403,11 @@ export const getOrCreateStripeCheckoutSession = async (
 
     // Normally the other request saved this same session. If not, discard ours.
     if (latest?.stripeCheckoutSessionId !== created.id) {
-      await stripe.checkout.sessions.expire(created.id)
+      await expireCheckoutSession(created.id)
       throw new Error('Checkout session changed during initialization. Reload the page.')
     }
   }
 
-  if (!created.client_secret) {
-    throw new Error('Stripe returned no client secret.')
-  }
-
-  // ! Why not just return session here..................................
   return { status: 'ready', clientSecret: created.client_secret }
 }
 

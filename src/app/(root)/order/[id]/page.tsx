@@ -32,7 +32,7 @@ const OrderDetailsPage = async (props: {
   const { data: order, message } = await getOrderById(id)
 
   const isAdmin = session?.user.role === 'ADMIN'
-  const isOwner = order !== null && order.userId === session.user.id
+  const isOwner = order?.userId === session.user.id
 
   /* ======================
     stripeCheckoutSession 
@@ -65,8 +65,6 @@ const OrderDetailsPage = async (props: {
   /* ======================
     renderOrderDetails()
   ====================== */
-  // # Once that's done, have this thread validate work:
-  // # https://claude.ai/chat/8d275941-1b13-3a87-95fe-caaf20787b12
 
   const renderOrderDetails = () => {
     // Technically, this could be becasue 'NOT_FOUND', 'FORBIDDEN', 'INTERNAL_SERVER_ERROR', etc.
