@@ -109,9 +109,9 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     // The same id the webhook saves.
     const paymentId = (typeof payment_intent === 'string' ? payment_intent : payment_intent?.id) ?? checkoutSession.id
 
-    const isPaid = order.isPaid
-    // The order may have been paid through this session or another one.
-    // Consequently, we should also check order.isPaid
+    const isPaid = !!order.paymentStatus.paidAt
+
+    // The order may have been paid through this session or another one, which is why we check isPaid.
     const isSuccess = (checkoutSession.status === 'complete' && payment_status !== 'unpaid') || isPaid
 
     ///////////////////////////////////////////////////////////////////////////
@@ -193,7 +193,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     }
 
     if (!sessionId) {
-      if (order.isPaid) return orderHasBeenPaidAlert
+      if (order.paymentStatus.paidAt) return orderHasBeenPaidAlert
 
       return (
         <Alert
@@ -208,7 +208,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     }
 
     if (!checkoutSession) {
-      if (order.isPaid) return orderHasBeenPaidAlert
+      if (order.paymentStatus.paidAt) return orderHasBeenPaidAlert
 
       if (isUnknownSession) {
         return (
@@ -246,7 +246,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     }
 
     if (!checkoutSession.metadata?.orderId) {
-      if (order.isPaid) return orderHasBeenPaidAlert
+      if (order.paymentStatus.paidAt) return orderHasBeenPaidAlert
 
       return (
         <Alert
@@ -261,7 +261,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
     }
 
     if (checkoutSession.metadata.orderId !== order.id) {
-      if (order.isPaid) return orderHasBeenPaidAlert
+      if (order.paymentStatus.paidAt) return orderHasBeenPaidAlert
       return (
         <Alert
           className={alertBaseClasses}
@@ -285,7 +285,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
 
     // This could mean 'expired' or 'open'
     if (checkoutSession.status !== 'complete') {
-      if (order.isPaid) return orderHasBeenPaidAlert
+      if (order.paymentStatus.paidAt) return orderHasBeenPaidAlert
 
       if (checkoutSession.status === 'expired') {
         return (

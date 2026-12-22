@@ -98,6 +98,18 @@ export const createOrder = async () => {
             Validation
     ====================== */
 
+    const paymentStatus: PaymentStatus = {
+      // createPayPalOrder server action later updates this to paypalOrder.id || '',
+      // then in approvePayPalOrder it updates it to captureData.id
+
+      // Stripe webhook updates it to: paymentId (i.e., paymentIntentId ?? session.id)
+      id: '',
+      status: 'CREATED',
+      emailAddress: session.user.email ?? '',
+      pricePaid: '0.00',
+      paidAt: ''
+    }
+
     const {
       data: zodData,
       error: zodError,
@@ -185,17 +197,6 @@ export const createOrder = async () => {
     // Docs: https://www.prisma.io/docs/orm/prisma-client/queries/transactions
     //
     ///////////////////////////////////////////////////////////////////////////
-
-    const paymentStatus: PaymentStatus = {
-      // createPayPalOrder server action later updates this to paypalOrder.id || '',
-      // then in approvePayPalOrder it updates it to captureData.id
-
-      // Stripe webhook updates it to: paymentId (i.e., paymentIntentId ?? session.id)
-      id: '',
-      status: 'CREATED',
-      emailAddress: session.user.email ?? '',
-      pricePaid: '0.00'
-    }
 
     const order = await prisma.$transaction(async (tx) => {
       // Create order

@@ -19,6 +19,7 @@
 
 // ❌ 'use server'
 import 'server-only'
+import { Prisma } from '@/generated/prisma/client'
 
 import { prisma } from '@/lib/db/prisma'
 import { CustomError, codes, serializeData } from '@/utils'
@@ -30,31 +31,31 @@ import type { PaymentStatus } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
+// ! Make sure all three places that use updateOrderToPaid are using or setting paymentStatus.paidAt!!!
+//
 // ` Add updatedAt to various Prisma schemas.
 //
 // # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
 //
-// # Task 2: Switch to using paymentStatus exclusively - no isPaid/paidAt.
+// # Task 2: The PayPal flow also needs a success screen.
 //
-// # Task 3: The PayPal flow also needs a success screen.
-//
-// # Task 4: Review problem with Prisma Order schema:
+// # Task 3: Review problem with Prisma Order schema:
 // # user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 //
-// # Task 5: Update forms with TanStack form.
+// # Task 4: Update forms with TanStack form.
 //
-// # Task 6: Create additional nav links for admin pages.
+// # Task 5: Create additional nav links for admin pages.
 //
-// # Task 7: Have a Cron job for orphaned images on UploadThing.
+// # Task 6: Have a Cron job for orphaned images on UploadThing.
 //
-// # Task 8: Have a Cron job for orphaned carts.
+// # Task 7: Have a Cron job for orphaned carts.
 //
-// # Task 9: Potentially have a cron job for orphaned orders.
+// # Task 8: Potentially have a cron job for orphaned orders.
 // # Note in this app the order is created beforehand. However,
 // # I have also seen orders being created in the DB AFTER a
 // # successful payment (e.g., WDS at 2:54:00 - https://www.youtube.com/watch?v=iqrgggs0Qk0)
 //
-// # Task 10: Consider how you would go about changing this app so user's are NOT
+// # Task 9: Consider how you would go about changing this app so user's are NOT
 // # required to sign up just to make a purchase. First outline the current flow,
 // # and then feed it into Claude.
 //
@@ -117,7 +118,7 @@ export async function updateOrderToPaid({
       //
       ///////////////////////////////////////////////////////////////////////////
 
-      if (order.isPaid) {
+      if (order.paymentStatus.paidAt) {
         const existing = order.paymentStatus
 
         if (existing?.id !== paymentStatus?.id) {
@@ -185,19 +186,23 @@ export async function updateOrderToPaid({
       /* ======================
         Atomic paid-transition
       ====================== */
-      // updateMany with `isPaid: false` in the WHERE clause is a
-      // compare-and-set. If two webhook deliveries race, the database lets
-      // exactly one of them flip the flag; the other gets count === 0 and
-      // throws, rolling back before it touches stock. This makes retries
-      // and duplicate deliveries safe.
 
       const { count } = await tx.order.updateMany({
-        where: { id: orderId, isPaid: false },
+        where: {
+          id: orderId,
+
+          // ⚠️ Never overwrite a paid order!
+          OR: [
+            { paymentStatus: { path: ['paidAt'], equals: Prisma.JsonNull } },
+            { paymentStatus: { path: ['paidAt'], equals: '' } }
+          ]
+        },
         data: {
-          isPaid: true,
-          paidAt: new Date(),
-          // Note: By default, Prisma treats undefined as "not provided".
-          paymentStatus
+          paymentStatus: {
+            ...order.paymentStatus,
+            ...paymentStatus,
+            paidAt: new Date().toISOString()
+          }
         }
       })
 

@@ -68,7 +68,7 @@ export async function adminUpdateOrderToPaid({
       where: { id: orderId },
       // Select only the two fields we still need. updateOrderToPaid()
       // loads the order items itself, inside its own transaction.
-      select: { isPaid: true, totalPrice: true }
+      select: { paymentStatus: true, totalPrice: true }
     })
 
     if (!order) {
@@ -92,7 +92,7 @@ export async function adminUpdateOrderToPaid({
     //
     ///////////////////////////////////////////////////////////////////////////
 
-    if (order.isPaid) {
+    if (order.paymentStatus.paidAt) {
       return {
         code: codes.CONFLICT,
         data: null,

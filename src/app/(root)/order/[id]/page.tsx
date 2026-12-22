@@ -40,10 +40,9 @@ const OrderDetailsPage = async (props: {
 
   let stripeClientSecret: string | null = null
   let stripeInitializationFailed = false
-  let stripePaymentIsPending = false
 
   // ⚠️ Regarding isOwner: an admin viewing the order does not need a checkout session.
-  if (order && isOwner && order.paymentMethod === 'Stripe' && !order.isPaid) {
+  if (order && isOwner && order.paymentMethod === 'Stripe' && !order.paymentStatus.paidAt) {
     try {
       ///////////////////////////////////////////////////////////////////////////
       //
@@ -64,15 +63,7 @@ const OrderDetailsPage = async (props: {
       ///////////////////////////////////////////////////////////////////////////
 
       const stripeCheckoutSession = await getOrCreateStripeCheckoutSession(order)
-
-      if (stripeCheckoutSession.status === 'open') {
-        stripeClientSecret = stripeCheckoutSession.client_secret
-      } else if (stripeCheckoutSession.status === 'complete') {
-        // stripeCheckoutSession is ONLY returned with a status of 'complete'
-        // when it has already passed the internal !paymentFailed check.
-        // This implies that the payment is pending.
-        stripePaymentIsPending = true
-      }
+      stripeClientSecret = stripeCheckoutSession.client_secret
     } catch (err) {
       console.error('Stripe checkout initialization failed:', err)
       stripeInitializationFailed = true
@@ -117,7 +108,7 @@ const OrderDetailsPage = async (props: {
         isOwner={isOwner}
 
         stripeClientSecret={stripeClientSecret}
-        stripePaymentIsPending={stripePaymentIsPending}
+
         stripeInitializationFailed={stripeInitializationFailed}
 
         // Note: 'sb' in an identifier for sandbox accounts.

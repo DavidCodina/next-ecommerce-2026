@@ -52,7 +52,7 @@ export async function adminUpdateOrderToDelivered(orderId: string) {
       }
     }
 
-    if (!order.isPaid) {
+    if (!order.paymentStatus.paidAt) {
       return {
         code: codes.CONFLICT,
         data: null,

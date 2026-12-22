@@ -100,7 +100,12 @@ const PageAdminOrders = async (props: PageProps) => {
                   <TableCell>{formatCurrency(order.totalPrice)}</TableCell>
 
                   <TableCell>
-                    {order.isPaid && order.paidAt ? formatDateTime(new Date(order.paidAt)).dateTime : 'Not Paid'}
+                    {/* 
+                    # Would be good if we had an isISOString() guard.
+                    */}
+                    {order.paymentStatus.paidAt
+                      ? formatDateTime(new Date(order.paymentStatus.paidAt)).dateTime
+                      : 'Not Paid'}
                   </TableCell>
 
                   <TableCell>

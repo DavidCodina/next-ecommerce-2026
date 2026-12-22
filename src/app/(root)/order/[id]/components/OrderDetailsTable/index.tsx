@@ -22,7 +22,6 @@ type OrderDetailsTableProps = {
   isAdmin: boolean
   isOwner: boolean // i.e., is the order owner.
   stripeClientSecret: string | null
-  stripePaymentIsPending: boolean
   stripeInitializationFailed: boolean
 }
 
@@ -49,7 +48,6 @@ export const OrderDetailsTable = ({
   isAdmin,
   isOwner,
   stripeClientSecret,
-  stripePaymentIsPending,
   // # In this case, we actually have a genuine reason to notifiy the user
   // # that we were unable to generate the Stripe form.
   // # "Card payment is temporarily unavailable. Please try again." in place of the Stripe form.
@@ -66,13 +64,12 @@ export const OrderDetailsTable = ({
     totalPrice,
     paymentMethod,
     isDelivered,
-    isPaid,
-    paidAt,
+
     deliveredAt,
-    paymentStatus: paymentStatus
+    paymentStatus
   } = order
 
-  const paid = isPaid && paidAt !== null
+  const paid = !!paymentStatus.paidAt
   const pending = !paid && paymentStatus.status === 'PENDING'
   const failed = !paid && paymentStatus.status === 'FAILED'
   const unpaid = !paid && !pending && !failed
@@ -108,16 +105,14 @@ export const OrderDetailsTable = ({
   /* ======================
     renderPaymentBadge()
   ====================== */
-  // Note: paymentStatus.status itself never specifies whether
-  // an order is "PAID", only if it's "COMPLETED". While we could
-  // use that to indicate that it's been paid, the order also has
-  // a very explicit isPaid and paidAt, which are preferrable here.
 
   const renderPaymentBadge = () => {
     if (paid) {
+      // # Would be good if we had an isISOString() guard.
+
       return (
         <Badge className='ml-auto flex' variant='success'>
-          Paid: {formatDateTime(new Date(paidAt)).dateTime}
+          Paid: {formatDateTime(new Date(order.paymentStatus.paidAt)).dateTime}
         </Badge>
       )
     }
@@ -125,7 +120,7 @@ export const OrderDetailsTable = ({
     // pending (i.e., order.paymentStatus.status === 'PENDING') is determined by the Stripe webhook.
     // stripePaymentIsPending is inferred more directly from a call to stripe.checkout.sessions.retrieve()
     // Both are useful to have here.
-    if (pending || stripePaymentIsPending) {
+    if (pending) {
       return (
         <Badge className='ml-auto flex' variant='info'>
           Pending...
@@ -183,11 +178,7 @@ export const OrderDetailsTable = ({
     }
 
     // Stripe Payment:
-    // Previously, we also had a !pending check here. However, in this case the presence of !stripePaymentIsPending
-    // is more trustworthy than the database-derived !pending. Why? It's computed directly from Stripe's
-    // current state, while order.paymentStatus.status is from the database, which depends on webhook timing and the order.
-
-    if (!paid && !stripePaymentIsPending && paymentMethod === 'Stripe' && stripeClientSecret) {
+    if (!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret) {
       // Why key={stripeClientSecret}? If the session is ever replaced (e.g. after a router.refresh()), the new client
       // secret forces a clean remount. Stripe's React providers treat the client secret as fixed after initialization,
       // so give it a key to force remounting.
@@ -320,14 +311,15 @@ export const OrderDetailsTable = ({
 
             {renderPaymentForm()}
 
-            {isAdmin && !isPaid && paymentMethod === 'CashOnDelivery' && <MarkAsPaidButton orderId={order.id} />}
+            {isAdmin && !paid && paymentMethod === 'CashOnDelivery' && <MarkAsPaidButton orderId={order.id} />}
 
             {/* 
-          # This is kind of weird. Initially, it was added with COD in mind, but presumably an order doesn't get
-          # updated to delivered unless it's done manually by an admin. Of course, that's not practical.
-          # So... How does such a field normally get updated? Would it be through some kind of USPS/UPS/FedEx webhook?
-          */}
-            {isAdmin && isPaid && !isDelivered && <MarkAsDeliveredButton orderId={order.id} />}
+            # This is kind of weird. Initially, it was added with COD in mind, but presumably an order doesn't get
+            # updated to delivered unless it's done manually by an admin. Of course, that's not practical.
+            # So... How does such a field normally get updated? Would it be through some kind of USPS/UPS/FedEx webhook?
+            */}
+
+            {isAdmin && paid && !isDelivered && <MarkAsDeliveredButton orderId={order.id} />}
           </div>
         </section>
       </div>

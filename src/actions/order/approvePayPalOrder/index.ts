@@ -100,7 +100,7 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
     }
 
     // Don't capture money for an order that's already paid.
-    if (order.isPaid) {
+    if (order.paymentStatus.paidAt) {
       return {
         code: codes.CONFLICT,
         data: null,
@@ -189,7 +189,8 @@ export async function approvePayPalOrder(orderId: string, data: { orderID: strin
       // Or at the very least log the anomaly to Sentry
       //
       ///////////////////////////////////////////////////////////////////////////
-      pricePaid: pricePaid || ''
+      pricePaid: pricePaid || '',
+      paidAt: new Date().toISOString()
     }
 
     const result = await updateOrderToPaid({

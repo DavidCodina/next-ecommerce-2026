@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import { Prisma } from '@/generated/prisma/client'
 
 import { prisma } from '@/lib/db/prisma'
 import { updateOrderToPaid } from '@/server-functions'
@@ -223,15 +224,26 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: 'Failure already recorded.' })
       }
 
+      const paymentStatus: PaymentStatus = {
+        id: paymentId,
+        status, // 'PENDING' | 'FAILED'
+        emailAddress: session.customer_details?.email ?? '',
+        pricePaid: '0.00',
+        paidAt: ''
+      }
+
       const { count } = await prisma.order.updateMany({
-        where: { id: orderId, isPaid: false }, // Never overwrite a paid order
+        where: {
+          id: orderId,
+
+          // ⚠️ Never overwrite a paid order!
+          OR: [
+            { paymentStatus: { path: ['paidAt'], equals: Prisma.JsonNull } },
+            { paymentStatus: { path: ['paidAt'], equals: '' } }
+          ]
+        },
         data: {
-          paymentStatus: {
-            id: paymentId,
-            status, // 'PENDING' | 'FAILED'
-            emailAddress: session.customer_details?.email ?? '',
-            pricePaid: '0.00'
-          }
+          paymentStatus: paymentStatus
         }
       })
 
@@ -298,7 +310,8 @@ export async function POST(req: NextRequest) {
     // The email is collected by ContactDetailsElement and lives on customer_details
     emailAddress: session.customer_details?.email ?? '',
     // No need for Math.round() here.
-    pricePaid: (session.amount_total / 100).toFixed(2)
+    pricePaid: (session.amount_total / 100).toFixed(2),
+    paidAt: new Date().toISOString()
   }
 
   const result = await updateOrderToPaid({

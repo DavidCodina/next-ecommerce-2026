@@ -79,7 +79,7 @@ const expireCheckoutSession = async (id: string) => {
 }
 
 /* ========================================================================
-                        getOrCreateStripeCheckoutSession()
+                      getOrCreateStripeCheckoutSession()
 ======================================================================== */
 
 ///////////////////////////////////////////////////////////////////////////
@@ -241,7 +241,7 @@ export const getOrCreateStripeCheckoutSession = async (
   }
 
   /* ======================
-    Step 2: Create New Session
+  Step 2: Create New Session
   ====================== */
   ///////////////////////////////////////////////////////////////////////////
   //

@@ -314,17 +314,6 @@ const createExtendedPrismaClient = () => {
           }
         },
 
-        paidAt: {
-          needs: { paidAt: true },
-          compute(order) {
-            const paidAt = order.paidAt
-            if (!(paidAt instanceof Date)) {
-              return paidAt
-            }
-            return new Date(paidAt).toISOString()
-          }
-        },
-
         deliveredAt: {
           needs: { deliveredAt: true },
           compute(order) {

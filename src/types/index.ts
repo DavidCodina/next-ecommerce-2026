@@ -202,6 +202,10 @@ export type PaymentStatus = {
   status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELED' | 'REFUNDED' | string
   emailAddress: string
   pricePaid: string
+  /** An empty string or an ISO string. This is used as the flag everywhere to determine if the order had been paid.
+   * However, if/when refunds and cancellations are implemented, one will also need to check against the paymentStatus.status.
+   */
+  paidAt: string
 }
 
 export type Order = {
@@ -216,10 +220,6 @@ export type Order = {
   shippingPrice: string
   taxPrice: string
   totalPrice: string
-
-  isPaid: boolean
-  paidAt: string | null
-
   isDelivered: boolean
   deliveredAt: string | null
 

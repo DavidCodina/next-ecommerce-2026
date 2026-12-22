@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db/prisma'
 import { codes } from '@/utils'
 import { paypal } from '@/lib/paypal'
 import { getServerSession } from '@/server-utils'
+import { Prisma } from '@/generated/prisma/client'
 import type { PaymentStatus } from '@/types'
 
 /* ========================================================================
@@ -88,7 +89,7 @@ export async function createPayPalOrder(orderId: string) {
     // A paid order's paymentStatus holds the real payment record. Creating a
     // new PayPal order would overwrite it, so refuse.
 
-    if (order.isPaid) {
+    if (order.paymentStatus.paidAt) {
       return {
         code: codes.CONFLICT,
         data: null,
@@ -130,8 +131,8 @@ export async function createPayPalOrder(orderId: string) {
     // capturable PayPal orders for one order.
     //
     // status 'CREATED' is PayPal's own term for an order that exists but
-    // isn't approved or captured yet. isPaid (not this field) is what says
-    // whether the order has actually been paid.
+    // isn't approved or captured yet. paymentStatus.paidAt ('' or ISO string)
+    // is what says whether the order has actually been paid.
     //
     ///////////////////////////////////////////////////////////////////////////
 
@@ -152,12 +153,21 @@ export async function createPayPalOrder(orderId: string) {
       // However, it makes more sense to do status: 'CREATED',
       status: 'CREATED',
       // At this point it's not payed for yet.
-      pricePaid: '0.00'
+      pricePaid: '0.00',
+      paidAt: ''
     }
 
     // # Why order.updateMany?
     const { count } = await prisma.order.updateMany({
-      where: { id: orderId, isPaid: false },
+      where: {
+        id: orderId,
+
+        // ⚠️ Never overwrite a paid order!
+        OR: [
+          { paymentStatus: { path: ['paidAt'], equals: Prisma.JsonNull } },
+          { paymentStatus: { path: ['paidAt'], equals: '' } }
+        ]
+      },
       data: {
         paymentStatus: paymentStatus
       }

@@ -212,13 +212,14 @@ model Order {
   stripeCheckoutSessionId String?
   paymentStatus           Json    @db.Json // ❌ paymentResult Json? @db.Json
 
-  // Once isPaid is set to true, things kind of end for this application.
-  // We do have isDelivered and deliveredAt, but those are only applied 
-  // manually by the admin. In an actual app, we'd probably want to have
-  // something like isShipped and shippedAt, as well as some kind of UI
-  // and role for the warehouse side of the operation to interact with orders.
-  isPaid Boolean   @default(false)
-  paidAt DateTime?
+  // ! Once isPaid is set to true, things kind of end for this application.
+  // ! We do have isDelivered and deliveredAt, but those are only applied 
+  // ! manually by the admin. In an actual app, we'd probably want to have
+  // ! something like isShipped and shippedAt, as well as some kind of UI
+  // ! and role for the warehouse side of the operation to interact with orders.
+
+  // ! isPaid Boolean   @default(false)
+  // ! paidAt DateTime?
 
   isDelivered Boolean   @default(false)
   deliveredAt DateTime?
