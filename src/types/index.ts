@@ -192,14 +192,14 @@ export type PaymentStatus = {
   // Consequently, it's better to keep it loosely typed. However, as a hint to developers
   // we can do this:
   //
-  //   status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | string
+  //    status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELED' | 'REFUNDED' | string
   //
   // Note: 'PENDING' is used in the case of Stripe with delayed payment methods such that:
   //
   //   session.payment_status === 'unpaid' && event.type !== 'checkout.session.async_payment_failed'
   //
   ///////////////////////////////////////////////////////////////////////////
-  status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | string
+  status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELED' | 'REFUNDED' | string
   emailAddress: string
   pricePaid: string
 }

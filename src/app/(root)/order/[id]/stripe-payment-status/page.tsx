@@ -81,7 +81,7 @@ const PageStripePaymentStatus = async (props: PageProps) => {
       })
     } catch (err) {
       // This may occur if the session_id is invalid. However, it's also possible that Stripe has a limited
-      // retention period for sessions in general. Presumably, they don't keep expired sessions indefinitely.
+      // retention period for sessions in general. Presumably, they don't all session data indefinitely (???).
       isUnknownSession = err instanceof Stripe.errors.StripeInvalidRequestError && err.code === 'resource_missing'
 
       // The id doesn't exist in Stripe (e.g., someone edited the URL).
@@ -97,6 +97,8 @@ const PageStripePaymentStatus = async (props: PageProps) => {
   ====================== */
   // # Todo: Refunds and cancellations. An old link can still show the success message
   // # for a refunded or canceled order. This only matters if your app supports those.
+  // # How would we handle this. Perhaps order.paymentStatus.status could have "CANCELED"
+  // # and "REFUNDED" statuses, which we could check for here.
 
   const renderPaymentStatus = () => {
     // renderContent() has already handled these. This is just for TypeScript.

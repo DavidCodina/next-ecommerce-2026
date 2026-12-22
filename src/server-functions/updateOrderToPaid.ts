@@ -34,8 +34,7 @@ import type { PaymentStatus } from '@/types'
 //
 // # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
 //
-// ! Critical
-// ! Task 2: See order/[id]/page.tsx - store the PaymentIntent id on the order
+// # Task 2: Switch to using paymentStatus exclusively - no isPaid/paidAt.
 //
 // # Task 3: The PayPal flow also needs a success screen.
 //

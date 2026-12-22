@@ -204,122 +204,133 @@ export const OrderDetailsTable = ({
   // # when the columns are stacked.
 
   return (
-    <div className='grid md:grid-cols-3 md:gap-5'>
-      <section className='col-span-2 space-y-4 overflow-x-auto'>
-        {/* =====================
+    <>
+      {paymentMethod === 'Stripe' && process.env.NODE_ENV === 'development' && stripeClientSecret && (
+        <div className='bg-card mb-4 overflow-x-auto rounded-lg border p-4'>
+          <div className='text-primary mb-2 text-center font-medium'>
+            Check <code>stripeClientSecret</code> during development to ensure it doesn't change repeatedly:
+          </div>
+          <div className='text-secondary text-center text-sm'>{stripeClientSecret}</div>
+        </div>
+      )}
+
+      <div className='grid md:grid-cols-3 md:gap-5'>
+        <section className='col-span-2 space-y-4 overflow-x-auto'>
+          {/* =====================
           Card 1: Payment Method
         ===================== */}
 
-        <div className='bg-card space-y-2 rounded-lg border p-4'>
-          <h2 className='text-primary text-lg font-semibold'>Payment Method</h2>
+          <div className='bg-card space-y-2 rounded-lg border p-4'>
+            <h2 className='text-primary text-lg font-semibold'>Payment Method</h2>
 
-          <p className='font-mono'>{paymentMethod}</p>
+            <p className='font-mono'>{paymentMethod}</p>
 
-          {renderPaymentBadge()}
-        </div>
+            {renderPaymentBadge()}
+          </div>
 
-        {/* =====================
+          {/* =====================
         Card 2: Shipping Address
         ===================== */}
 
-        <div className='bg-card space-y-2 rounded-lg border p-4'>
-          <h2 className='text-primary text-lg font-semibold'>Shipping Address</h2>
+          <div className='bg-card space-y-2 rounded-lg border p-4'>
+            <h2 className='text-primary text-lg font-semibold'>Shipping Address</h2>
 
-          <p>{shippingAddress.fullName}</p>
+            <p>{shippingAddress.fullName}</p>
 
-          <p>
-            {shippingAddress.streetAddress}, {shippingAddress.city}, {shippingAddress.postalCode},{' '}
-            {shippingAddress.country}
-          </p>
+            <p>
+              {shippingAddress.streetAddress}, {shippingAddress.city}, {shippingAddress.postalCode},{' '}
+              {shippingAddress.country}
+            </p>
 
-          {isDelivered && deliveredAt !== null ? (
-            <Badge className='ml-auto flex' variant='secondary'>
-              Delivered: {formatDateTime(new Date(deliveredAt)).dateTime}
-            </Badge>
-          ) : (
-            <Badge className='ml-auto flex' variant='destructive'>
-              Not Delivered
-            </Badge>
-          )}
-        </div>
+            {isDelivered && deliveredAt !== null ? (
+              <Badge className='ml-auto flex' variant='secondary'>
+                Delivered: {formatDateTime(new Date(deliveredAt)).dateTime}
+              </Badge>
+            ) : (
+              <Badge className='ml-auto flex' variant='destructive'>
+                Not Delivered
+              </Badge>
+            )}
+          </div>
 
-        {/* =====================
+          {/* =====================
           Card 3: Order Items
         ===================== */}
 
-        <div className='bg-card space-y-4 rounded-lg border p-4'>
-          <h2 className='text-primary text-lg font-semibold'>Order Items</h2>
+          <div className='bg-card space-y-4 rounded-lg border p-4'>
+            <h2 className='text-primary text-lg font-semibold'>Order Items</h2>
 
-          <Table tableContainerClassName='rounded-lg'>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead className='text-right'>Price</TableHead>
-              </TableRow>
-            </TableHeader>
+            <Table tableContainerClassName='rounded-lg'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Quantity</TableHead>
+                  <TableHead className='text-right'>Price</TableHead>
+                </TableRow>
+              </TableHeader>
 
-            <TableBody>
-              {Array.isArray(orderItems) &&
-                orderItems.map((item) => (
-                  <TableRow key={item.slug}>
-                    <TableCell>
-                      <Link href={`/product/${item.slug}`} className='flex items-center'>
-                        <ImageWithFallback src={item.image} alt={item.name} width={50} height={50} />
-                        <span className='px-2'>{item.name}</span>
-                      </Link>
-                    </TableCell>
+              <TableBody>
+                {Array.isArray(orderItems) &&
+                  orderItems.map((item) => (
+                    <TableRow key={item.slug}>
+                      <TableCell>
+                        <Link href={`/product/${item.slug}`} className='flex items-center'>
+                          <ImageWithFallback src={item.image} alt={item.name} width={50} height={50} />
+                          <span className='px-2'>{item.name}</span>
+                        </Link>
+                      </TableCell>
 
-                    <TableCell>
-                      <span className='px-2'>{item.qty}</span>
-                    </TableCell>
+                      <TableCell>
+                        <span className='px-2'>{item.qty}</span>
+                      </TableCell>
 
-                    <TableCell className='text-right'>{formatCurrency(item.price)}</TableCell>
-                  </TableRow>
-                ))}
-            </TableBody>
-          </Table>
-        </div>
-      </section>
+                      <TableCell className='text-right'>{formatCurrency(item.price)}</TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
 
-      <section>
-        {/* =====================
+        <section>
+          {/* =====================
               Card 4: Items
         ===================== */}
 
-        <div className='bg-card space-y-2 rounded-lg border p-4'>
-          <div className='flex justify-between'>
-            <div className='text-primary font-semibold'>Items</div>
-            <div>{formatCurrency(itemsPrice)}</div>
-          </div>
+          <div className='bg-card space-y-2 rounded-lg border p-4'>
+            <div className='flex justify-between'>
+              <div className='text-primary font-semibold'>Items</div>
+              <div>{formatCurrency(itemsPrice)}</div>
+            </div>
 
-          <div className='flex justify-between'>
-            <div className='text-primary font-semibold'>Tax</div>
-            <div>{formatCurrency(taxPrice)}</div>
-          </div>
+            <div className='flex justify-between'>
+              <div className='text-primary font-semibold'>Tax</div>
+              <div>{formatCurrency(taxPrice)}</div>
+            </div>
 
-          <div className='flex justify-between'>
-            <div className='text-primary font-semibold'>Shipping</div>
-            <div>{formatCurrency(shippingPrice)}</div>
-          </div>
+            <div className='flex justify-between'>
+              <div className='text-primary font-semibold'>Shipping</div>
+              <div>{formatCurrency(shippingPrice)}</div>
+            </div>
 
-          <div className='flex justify-between'>
-            <div className='text-primary font-semibold'>Total</div>
-            <div>{formatCurrency(totalPrice)}</div>
-          </div>
+            <div className='flex justify-between'>
+              <div className='text-primary font-semibold'>Total</div>
+              <div>{formatCurrency(totalPrice)}</div>
+            </div>
 
-          {renderPaymentForm()}
+            {renderPaymentForm()}
 
-          {isAdmin && !isPaid && paymentMethod === 'CashOnDelivery' && <MarkAsPaidButton orderId={order.id} />}
+            {isAdmin && !isPaid && paymentMethod === 'CashOnDelivery' && <MarkAsPaidButton orderId={order.id} />}
 
-          {/* 
+            {/* 
           # This is kind of weird. Initially, it was added with COD in mind, but presumably an order doesn't get
           # updated to delivered unless it's done manually by an admin. Of course, that's not practical.
           # So... How does such a field normally get updated? Would it be through some kind of USPS/UPS/FedEx webhook?
           */}
-          {isAdmin && isPaid && !isDelivered && <MarkAsDeliveredButton orderId={order.id} />}
-        </div>
-      </section>
-    </div>
+            {isAdmin && isPaid && !isDelivered && <MarkAsDeliveredButton orderId={order.id} />}
+          </div>
+        </section>
+      </div>
+    </>
   )
 }
