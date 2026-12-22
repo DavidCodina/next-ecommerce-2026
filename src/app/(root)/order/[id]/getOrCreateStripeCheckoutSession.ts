@@ -17,6 +17,8 @@ const MIN_REUSE_SECONDS_LEFT = 30 * 60 // 30 minutes
 // Any other error is rethrown, so a network blip never leads to a second session.
 const retrieveCheckoutSession = async (sessionId: string): Promise<Stripe.Response<Stripe.Checkout.Session> | null> => {
   try {
+    // # Are Stripe checkout sessions retrievable indefinitely?
+    // # If not, what consequences does this have for the current implementation?
     const stripeCheckoutSession = await stripe.checkout.sessions.retrieve(
       sessionId,
       // Used to subsequently derive paymentIntent --> paymentFailed
@@ -33,6 +35,8 @@ const retrieveCheckoutSession = async (sessionId: string): Promise<Stripe.Respon
 }
 
 ///////////////////////////////////////////////////////////////////////////
+//
+// # Review the rationale here...
 //
 // Concurrent expire() calls can fail. Stripe returns an error when you expire a session
 // that is already expired or not in an expirable state. If two tabs hit the mismatch path
@@ -143,6 +147,9 @@ const expireCheckoutSession = async (id: string) => {
 //
 ///////////////////////////////////////////////////////////////////////////
 
+// # Ask AI: Since we have the order, should we also check order.isPaid and/or order.paymentStatus.status?
+// # Should this function instead always return a checkoutSession and instead determine paymentFailed on the outside?
+// # It seems like this function should just have one job - getting the session.
 export const getOrCreateStripeCheckoutSession = async (
   order: Order
 ): Promise<{ status: 'ready'; clientSecret: string } | { status: 'processing'; clientSecret: null }> => {
@@ -203,7 +210,7 @@ export const getOrCreateStripeCheckoutSession = async (
       //   'canceled'                : It won't be paid. canceled isn't strictly a failed charge, but that PaymentIntent
       //                               can never be paid, so allowing a new session is right.
       //
-      //   'processing'              : Still pending
+      //   'processing'              : Still pending.
       //
       //   'requires_action'         : The customer still has something to do (e.g. pay a voucher or verify a bank account), so it hasn't failed
       //
@@ -211,7 +218,7 @@ export const getOrCreateStripeCheckoutSession = async (
       //
       //   'requires_confirmation'   : A payment method is attached, but the payment hasn't been confirmed (submitted) yet.
       //
-      //   'succeeded'               : Paid
+      //   'succeeded'               : Paid.
       //
       ///////////////////////////////////////////////////////////////////////////
 
@@ -412,122 +419,3 @@ export const getOrCreateStripeCheckoutSession = async (
 
   return { status: 'ready', clientSecret: created.client_secret }
 }
-
-/* Example of a stripe checkout session:
-
-{
-  id: 'cs_test_a0iJDgdbQ10qmiyHNvDsHaWNTmIC8k9GtDVxqBNGkddPSogpIMqp33IzPO',
-  object: 'checkout.session',
-  adaptive_pricing: { enabled: false },
-  after_expiration: null,
-  allow_promotion_codes: null,
-  allowed_payment_method_types: null,
-  amount_subtotal: 12499,
-  amount_total: 12499,
-  automatic_tax: {
-    address_collection_precision: null,
-    enabled: false,
-    liability: null,
-    provider: null,
-    status: null
-  },
-  billing_address_collection: null,
-  branding_settings: {
-    background_color: '#ffffff',
-    border_style: 'rounded',
-    button_color: '#0074d4',
-    display_name: 'DaveTek',
-    font_family: 'default',
-    icon: null,
-    logo: null
-  },
-  cancel_url: null,
-  client_reference_id: '41c3521d-171e-4bb2-b21a-54ec8cd0987d',
-  client_secret: 'cs_test_a0iJDgdbQ10qmiyHNvDsHaWNTmIC8k9GtDVxqBNGkddPSogpIMqp33IzPO_secret_fidnandhYHdWcXxpYCc%2FJ2FgY2RwaXEnKSdwbEhqYWAnPydmcHZxamgneCUl',
-  collected_information: {
-    business_name: null,
-    individual_name: null,
-    shipping_details: null
-  },
-  consent: null,
-  consent_collection: null,
-  created: 1797876409,
-  currency: 'usd',
-  currency_conversion: null,
-  custom_fields: [],
-  custom_text: {
-    after_submit: null,
-    shipping_address: null,
-    submit: null,
-    terms_of_service_acceptance: null
-  },
-  customer: 'cus_Vp5ZC9bwJZxxJK',
-  customer_account: null,
-  customer_creation: null,
-  customer_details: {
-    address: null,
-    business_name: null,
-    email: 'codinadavid970@gmail.com',
-    individual_name: null,
-    name: null,
-    phone: null,
-    tax_exempt: 'none',
-    tax_ids: null
-  },
-  customer_email: null,
-  discounts: [],
-  expires_at: 1797962809,
-  integration_identifier: null,
-  invoice: null,
-  invoice_creation: {
-    enabled: false,
-    invoice_data: {
-      account_tax_ids: null,
-      custom_fields: null,
-      description: null,
-      footer: null,
-      issuer: null,
-      metadata: {},
-      rendering_options: null
-    }
-  },
-  livemode: false,
-  locale: null,
-  managed_payments: { enabled: false },
-  marketing_attributions: null,
-  metadata: {
-    orderId: '41c3521d-171e-4bb2-b21a-54ec8cd0987d',
-    userId: '633c98c4-b14c-4120-841e-979fd6a46e51'
-  },
-  mode: 'payment',
-  origin_context: null,
-  payment_intent: null,
-  payment_link: null,
-  payment_method_collection: 'if_required',
-  payment_method_configuration_details: { id: 'pmc_1QYEFH2KoYCkp3crDwkVRe0d', parent: null },
-  payment_method_options: { card: { request_three_d_secure: 'automatic' } },
-  payment_method_types: [ 'card' ],
-  payment_status: 'unpaid',
-  permissions: null,
-  phone_number_collection: { enabled: false },
-  recovered_from: null,
-  return_url: 'http://localhost:3000/order/41c3521d-171e-4bb2-b21a-54ec8cd0987d/stripe-payment-status?session_id={CHECKOUT_SESSION_ID}',
-  saved_payment_method_options: {
-    allow_redisplay_filters: [ 'always' ],
-    payment_method_remove: 'disabled',
-    payment_method_save: null
-  },
-  setup_intent: null,
-  shipping_address_collection: null,
-  shipping_cost: null,
-  shipping_options: [],
-  status: 'open',
-  submit_type: null,
-  subscription: null,
-  success_url: null,
-  total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 0 },
-  ui_mode: 'elements',
-  url: null,
-  wallet_options: null
-}
-*/

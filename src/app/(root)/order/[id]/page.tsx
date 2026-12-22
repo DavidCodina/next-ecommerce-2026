@@ -57,6 +57,11 @@ const OrderDetailsPage = async (props: {
       // Unused sessions cost nothing, expire on their own, and don't create a PaymentIntent until the customer submits.
       // This version instead uses an order.stripeCheckoutSessionId to maximize session reusability.
       //
+      // In fact, Stripe says this:
+      //
+      //    https://docs.stripe.com/api/checkout/sessions
+      //    "We recommend creating a new Session each time your customer attempts to pay."
+      //
       ///////////////////////////////////////////////////////////////////////////
 
       const result = await getOrCreateStripeCheckoutSession(order)
