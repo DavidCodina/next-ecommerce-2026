@@ -47,11 +47,6 @@ const OrderDetailsPage = async (props: {
     try {
       ///////////////////////////////////////////////////////////////////////////
       //
-      // This returns StripeCheckout - not full Stripe checkout session:
-      // type StripeCheckout = { status: 'ready'; clientSecret: string } | { status: 'processing' }
-      // It can also potentially throw if the internal stripe.checkout.sessions.retrieve() fails
-      // for a reason other than code === 'resource_missing'
-      //
       // Note: Plenty of solid production systems just create a fresh session each time and let the old ones expire.
       // That was the approach used by the original Traversy Media eCommerce tutorial. It's tolerable but sloppy.
       // Unused sessions cost nothing, expire on their own, and don't create a PaymentIntent until the customer submits.
@@ -70,19 +65,13 @@ const OrderDetailsPage = async (props: {
 
       const stripeCheckoutSession = await getOrCreateStripeCheckoutSession(order)
 
-      stripeClientSecret = stripeCheckoutSession.client_secret
-
-      if (stripeCheckoutSession.status === 'complete') {
-        const paymentIntent = stripeCheckoutSession.payment_intent
-
-        const paymentFailed =
-          paymentIntent !== null &&
-          typeof paymentIntent === 'object' &&
-          (paymentIntent?.status === 'requires_payment_method' || paymentIntent?.status === 'canceled')
-
-        if (!paymentFailed) {
-          stripePaymentIsPending = true
-        }
+      if (stripeCheckoutSession.status === 'open') {
+        stripeClientSecret = stripeCheckoutSession.client_secret
+      } else if (stripeCheckoutSession.status === 'complete') {
+        // stripeCheckoutSession is ONLY returned with a status of 'complete'
+        // when it has already passed the internal !paymentFailed check.
+        // This implies that the payment is pending.
+        stripePaymentIsPending = true
       }
     } catch (err) {
       console.error('Stripe checkout initialization failed:', err)
@@ -147,7 +136,6 @@ const OrderDetailsPage = async (props: {
         <Title
           as='h2'
           style={{
-            //  marginBottom: 50,
             textAlign: 'center'
           }}
         >
