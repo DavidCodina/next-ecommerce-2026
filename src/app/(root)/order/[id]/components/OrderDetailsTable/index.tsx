@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-// ❌ import Image from 'next/image'
 import { PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer } from '@paypal/react-paypal-js'
 import { toast } from 'sonner'
 
@@ -21,7 +20,10 @@ type OrderDetailsTableProps = {
   }
   paypalClientId: string
   isAdmin: boolean
+  isOwner: boolean // i.e., is the order owner.
   stripeClientSecret: string | null
+  stripePaymentIsProcessing: boolean
+  stripeInitializationFailed: boolean
 }
 
 const PrintLoadingState = () => {
@@ -41,7 +43,20 @@ const PrintLoadingState = () => {
 ======================================================================== */
 // # Technically, this is not a table, so we should probably rename it.
 
-export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClientSecret }: OrderDetailsTableProps) => {
+export const OrderDetailsTable = ({
+  order,
+  paypalClientId,
+  isAdmin,
+  isOwner,
+  stripeClientSecret,
+  stripePaymentIsProcessing,
+  // # In this case, we actually have a genuine reason to notifiy the user
+  // # that we were unable to generate the Stripe form.
+  // # "Card payment is temporarily unavailable. Please try again." in place of the Stripe form.
+  // # Possibly also provide a mechanism (e.g., router.refresh()) for a retry.
+  // # To AI: don't worry about this part. I'll do it later.
+  stripeInitializationFailed: _stripeInitializationFailed
+}: OrderDetailsTableProps) => {
   const {
     shippingAddress,
     orderItems,
@@ -107,7 +122,7 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
       )
     }
 
-    if (pending) {
+    if (pending || stripePaymentIsProcessing) {
       return (
         <Badge className='ml-auto flex' variant='info'>
           Pending...
@@ -144,6 +159,12 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
   ====================== */
 
   const renderPaymentForm = () => {
+    // If the person viewing the order is not the owner of the order (e.g., an admin),
+    // then there's no reason to render Stripe or PayPal forms.
+    // # If you want, you can render an <Alert /> indicating that the payment form has been
+    // # omitted because the current user is not the order owner.
+    if (!isOwner) return null
+
     // PayPal Payment: When you click on the PayPal button during development it will open up an overlay from sandbox.paypal.com
     // You will be prompted for your email and password. Here the password is referring to the Personal account email
     // and Password. You can find those here: https://developer.paypal.com/dashboard/accounts/edit/... @personal.example.com
@@ -158,19 +179,25 @@ export const OrderDetailsTable = ({ order, paypalClientId, isAdmin, stripeClient
       )
     }
 
-    // Stripe Payment
-    if (!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret) {
-      return (
-        <StripeForm
-          clientSecret={stripeClientSecret}
-          // ❌  orderId={order.id}
+    ///////////////////////////////////////////////////////////////////////////
+    //
+    // Stripe Payment:
+    //
+    // getOrCreateStripeCheckoutSession() has its own internal check that infers whether or not
+    // a payment is processing (i.e., existingSession?.status === 'complete' && !paymentFailed).
+    // For the most part, it's unnecessary here because we already have access to order.paymentStatus.status,
+    // which can be "PENDING". However, that value also depends on the Sripe webhook. On the other hand,
+    // stripePaymentIsProcessing is derived directly from a call to stripe.checkout.sessions.retrieve().
+    // In any case, both !pending and !stripePaymentIsProcessing should compliment each other, assuming
+    // the webhook has been implemented correctly.
+    //
+    // Admittedly, it's a little confusing having two sources of truth to indicate a delayed payment method,
+    // but they should both be pointing to the same underlying truth.
+    //
+    ///////////////////////////////////////////////////////////////////////////
 
-          // Note: a value like 1.15 can't be represented exactly in binary.
-          // When you multiply it by 100 you end up with: 114.99999999999999.
-          // The fix: round after multiplying.
-          // ❌  priceInCents={Math.round(Number(order.totalPrice) * 100)}
-        />
-      )
+    if (!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret && !stripePaymentIsProcessing) {
+      return <StripeForm clientSecret={stripeClientSecret} />
     }
 
     return null

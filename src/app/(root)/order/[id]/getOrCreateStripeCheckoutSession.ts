@@ -1,36 +1,36 @@
 import 'server-only'
-
 import { stripe } from '@/lib/stripe'
 
 import { prisma } from '@/lib/db/prisma'
-
 import { getOrCreateStripeCustomer } from './getOrCreateStripeCustomer'
 import { SERVER_URL } from '@/lib/constants'
+import Stripe from 'stripe'
 
 import type { GetOrderByIdResolvedResponseData } from '@/server-functions/order/getOrderById'
 
 type Order = NonNullable<GetOrderByIdResolvedResponseData>
 
-type StripeCheckout = { status: 'ready'; clientSecret: string } | { status: 'processing' }
-
 // ✅ Returns null if Stripe no longer knows the ID (e.g. you switched API keys).
 // Any other error is rethrown, so a network blip never leads to a second session.
-const retrieveCheckoutSession = async (sessionId: string) => {
+const retrieveCheckoutSession = async (sessionId: string): Promise<Stripe.Response<Stripe.Checkout.Session> | null> => {
   try {
-    return await stripe.checkout.sessions.retrieve(
+    const stripeCheckoutSession = await stripe.checkout.sessions.retrieve(
       sessionId,
-      // Is there any reason why we need this? Yes. It's used to subsequently
-      // derive paymentIntent --> paymentFailed
+      // Used to subsequently derive paymentIntent --> paymentFailed
       { expand: ['payment_intent'] }
     )
-  } catch (error) {
-    if ((error as { code?: string }).code === 'resource_missing') return null
-    throw error
+
+    return stripeCheckoutSession
+  } catch (err) {
+    if ((err as { code?: string }).code === 'resource_missing') {
+      return null
+    }
+    throw err
   }
 }
 
 /* ========================================================================
-                             getStripeCheckout()
+                        getOrCreateStripeCheckoutSession()
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
@@ -101,8 +101,9 @@ const retrieveCheckoutSession = async (sessionId: string) => {
 //
 ///////////////////////////////////////////////////////////////////////////
 
-/** Returns StripeCheckout. This is not the full stripe checkout session. Rather, it's an object with { status: 'ready'; clientSecret: string } or { status: 'processing' } */
-export const getStripeCheckout = async (order: Order): Promise<StripeCheckout> => {
+export const getOrCreateStripeCheckoutSession = async (
+  order: Order
+): Promise<{ status: 'ready'; clientSecret: string } | { status: 'processing'; clientSecret: null }> => {
   // # Since this is such a crucial point in the flow, we could double-check totalPrice
   // # For example: (Stripe's minimum charge for USD is 50 cents.)
   // # if (!Number.isInteger(priceInCents) || priceInCents < 50) {
@@ -125,12 +126,13 @@ export const getStripeCheckout = async (order: Order): Promise<StripeCheckout> =
 
     // If the session is 'open', has the correct amount_total, and
     // the correct ui_mode,  then go ahead and use that session.
-    if (existingSession?.status === 'open') {
+    if (existingSession && existingSession?.status === 'open') {
       if (
         existingSession.amount_total === priceInCents &&
         existingSession.ui_mode === 'elements' &&
         existingSession.client_secret
       ) {
+        // ! Why not just return session here..................................
         return { status: 'ready', clientSecret: existingSession.client_secret }
       }
 
@@ -144,7 +146,7 @@ export const getStripeCheckout = async (order: Order): Promise<StripeCheckout> =
     // Block the creation of a new session, unless the payment behind it failed.
     // (e.g. async_payment_failed). Without this check the order could never be retried.
     // 'complete' implies that the customer finished checkout, not necessarily that the money arrived.
-    if (existingSession?.status === 'complete') {
+    if (existingSession && existingSession?.status === 'complete') {
       const paymentIntent = existingSession.payment_intent
 
       ///////////////////////////////////////////////////////////////////////////
@@ -180,7 +182,9 @@ export const getStripeCheckout = async (order: Order): Promise<StripeCheckout> =
       // In such cases, we DO NOT want to create a new session. Instead, pass back a status:'processing' to be
       // used in the consuming context.
       if (!paymentFailed) {
-        return { status: 'processing' }
+        // ! Why not just return null here...
+        // ! We don't need to know that the reason is processing.
+        return { status: 'processing', clientSecret: null }
       }
     }
   }
@@ -360,8 +364,11 @@ export const getStripeCheckout = async (order: Order): Promise<StripeCheckout> =
     }
   }
 
-  if (!created.client_secret) throw new Error('Stripe returned no client secret.')
+  if (!created.client_secret) {
+    throw new Error('Stripe returned no client secret.')
+  }
 
+  // ! Why not just return session here..................................
   return { status: 'ready', clientSecret: created.client_secret }
 }
 
