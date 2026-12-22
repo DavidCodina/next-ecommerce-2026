@@ -122,6 +122,9 @@ export const OrderDetailsTable = ({
       )
     }
 
+    // pending (i.e., order.paymentStatus.status === 'PENDING') is determined by the Stripe webhook.
+    // stripePaymentIsPending is inferred more directly from a call to stripe.checkout.sessions.retrieve()
+    // Both are useful to have here.
     if (pending || stripePaymentIsPending) {
       return (
         <Badge className='ml-auto flex' variant='info'>
