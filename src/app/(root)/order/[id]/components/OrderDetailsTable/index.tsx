@@ -183,13 +183,11 @@ export const OrderDetailsTable = ({
     }
 
     // Stripe Payment:
-    // Note: getOrCreateStripeCheckoutSession() can return { status: 'processing', clientSecret: null },
-    // so stripeClientSecret being truthy already means "not processing" already.
-    // Previously, we also had a !pending check here. However, the presence of stripeClientSecret as an
-    // inferred !pending is more trustworthy than the database derived !pending. Why? It's computed directly
-    // from Stripe's current state, while paymentStatus is from the database that depends on webhook timing and order.
+    // Previously, we also had a !pending check here. However, in this case the presence of !stripePaymentIsPending
+    // is more trustworthy than the database-derived !pending. Why? It's computed directly from Stripe's
+    // current state, while order.paymentStatus.status is from the database, which depends on webhook timing and the order.
 
-    if (!paid && paymentMethod === 'Stripe' && stripeClientSecret) {
+    if (!paid && !stripePaymentIsPending && paymentMethod === 'Stripe' && stripeClientSecret) {
       // Why key={stripeClientSecret}? If the session is ever replaced (e.g. after a router.refresh()), the new client
       // secret forces a clean remount. Stripe's React providers treat the client secret as fixed after initialization,
       // so give it a key to force remounting.
