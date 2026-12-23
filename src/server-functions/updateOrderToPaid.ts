@@ -31,10 +31,6 @@ import type { PaymentStatus } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// ! Make sure all three places that use updateOrderToPaid are using or setting paymentStatus.paidAt!!!
-//
-// ` Add updatedAt to various Prisma schemas.
-//
 // # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
 //
 // # Task 2: The PayPal flow also needs a success screen.

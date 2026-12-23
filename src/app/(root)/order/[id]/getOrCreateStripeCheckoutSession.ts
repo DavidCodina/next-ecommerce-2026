@@ -175,7 +175,8 @@ export const getOrCreateStripeCheckoutSession = async (
   ====================== */
 
   if (previousSessionId) {
-    const existingSession = await retrieveCheckoutSession(previousSessionId)
+    const existingSession: Stripe.Response<Stripe.Checkout.Session> | null =
+      await retrieveCheckoutSession(previousSessionId)
 
     // If the session is 'open', has the correct amount_total, and
     // the correct ui_mode,  then go ahead and use that session.

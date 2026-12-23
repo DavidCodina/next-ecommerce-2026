@@ -54,6 +54,7 @@ PurchaseReceiptEmail.PreviewProps = {
       country: 'US'
     },
     createdAt: '2026-12-11 19:01:37.753',
+    updatedAt: '2026-12-11 19:01:37.753',
     totalPrice: '120.00',
     taxPrice: '10',
     shippingPrice: '10',

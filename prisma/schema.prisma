@@ -106,11 +106,13 @@ model Product {
   //
   ///////////////////////////////////////////////////////////////////////////
 
-  rating     Decimal     @default(0) @db.Decimal(3, 2)
-  numReviews Int         @default(0)
-  isFeatured Boolean     @default(false)
+  rating     Decimal  @default(0) @db.Decimal(3, 2)
+  numReviews Int      @default(0)
+  isFeatured Boolean  @default(false)
   banner     String?
-  createdAt  DateTime    @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
   orderItems OrderItem[]
   reviews    Review[]
 
@@ -210,21 +212,39 @@ model Order {
   totalPrice    Decimal @db.Decimal(11, 2)
 
   stripeCheckoutSessionId String?
-  paymentStatus           Json    @db.Json // ❌ paymentResult Json? @db.Json
 
-  // ! Once isPaid is set to true, things kind of end for this application.
-  // ! We do have isDelivered and deliveredAt, but those are only applied 
-  // ! manually by the admin. In an actual app, we'd probably want to have
-  // ! something like isShipped and shippedAt, as well as some kind of UI
-  // ! and role for the warehouse side of the operation to interact with orders.
+  // Once payment is received, things kind of end for this application.
+  // We do have isDelivered and deliveredAt, but those are only applied 
+  // manually by the admin. In an actual app, we'd probably want to have
+  // something like isShipped and shippedAt, as well as some kind of UI
+  // and role for the warehouse side of the operation to interact with orders.
 
-  // ! isPaid Boolean   @default(false)
-  // ! paidAt DateTime?
+  ///////////////////////////////////////////////////////////////////////////
+  // 
+  // paymentStatus has the following type:
+  //
+  //   type PaymentStatus = {
+  //     id: string
+  //     status: 'CREATED' | 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELED' | 'REFUNDED' | string
+  //     emailAddress: string
+  //     pricePaid: string
+  //     paidAt: string
+  //   }
+  //
+  // However, in Prisma there's not any real way to enforce this. In general,
+  // it's more tedious to work with nested objects, both in regard to Prisma
+  // and the poor TypeScript inference and enforcement. Ideally, we should 
+  // flatten all properties from paymentStatus onto the order itself.
+  //
+  ///////////////////////////////////////////////////////////////////////////
+
+  paymentStatus Json @db.Json // ❌ paymentResult Json? @db.Json
 
   isDelivered Boolean   @default(false)
   deliveredAt DateTime?
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   ///////////////////////////////////////////////////////////////////////////
   //
   // ⚠️ Here if we delete a user, then we're also deleting all the orders associated to them.

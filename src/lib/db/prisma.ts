@@ -226,6 +226,13 @@ const createExtendedPrismaClient = () => {
           compute(product) {
             return product.createdAt.toISOString()
           }
+        },
+
+        updatedAt: {
+          needs: { updatedAt: true },
+          compute(product) {
+            return product.updatedAt.toISOString()
+          }
         }
       },
       cart: {
@@ -329,6 +336,13 @@ const createExtendedPrismaClient = () => {
           needs: { createdAt: true },
           compute(order) {
             return order.createdAt.toISOString()
+          }
+        },
+
+        updatedAt: {
+          needs: { updatedAt: true },
+          compute(order) {
+            return order.updatedAt.toISOString()
           }
         }
       },

@@ -1,1 +1,1 @@
-export * from './OrderDetailsTable'
+export * from './OrderDetails'

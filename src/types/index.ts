@@ -130,6 +130,7 @@ export type Product = {
   isFeatured: boolean
   banner: string | null
   createdAt: string // Serialized DateTime becomes a string (ISO 8601 format)
+  updatedAt: string
 }
 
 // Prefer z.input over z.infer. The latter can drift if there's any .transform() calls.
@@ -224,6 +225,7 @@ export type Order = {
   deliveredAt: string | null
 
   createdAt: string
+  updatedAt: string
   // This is only included when we tell Prisma to include it.
   user?: User
   // This is only included when we tell Prisma to include it.

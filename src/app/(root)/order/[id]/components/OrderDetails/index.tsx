@@ -14,6 +14,8 @@ import { Order } from '@/types'
 import { createPayPalOrder, approvePayPalOrder } from '@/actions'
 import { StripeForm } from '../StripeForm'
 
+import type Stripe from 'stripe'
+
 type OrderDetailsTableProps = {
   order: Omit<Order, 'user'> & {
     user: { name: string; email: string }
@@ -21,7 +23,7 @@ type OrderDetailsTableProps = {
   paypalClientId: string
   isAdmin: boolean
   isOwner: boolean // i.e., is the order owner.
-  stripeClientSecret: string | null
+  stripeCheckoutSession: Stripe.Response<Stripe.Checkout.Session> | null
   stripeInitializationFailed: boolean
 }
 
@@ -40,14 +42,16 @@ const PrintLoadingState = () => {
 /* ========================================================================
 
 ======================================================================== */
-// # Technically, this is not a table, so we should probably rename it.
 
-export const OrderDetailsTable = ({
+export const OrderDetails = ({
   order,
   paypalClientId,
   isAdmin,
   isOwner,
-  stripeClientSecret,
+  // If the user !isOwner or the paymentMethod isn't 'Stripe' or order.paymentStatus.paidAt is truthy
+  // or if there was a genuine Stripe initialization failure, then stripeCheckoutSession will be null.
+  stripeCheckoutSession,
+
   // # In this case, we actually have a genuine reason to notifiy the user
   // # that we were unable to generate the Stripe form.
   // # "Card payment is temporarily unavailable. Please try again." in place of the Stripe form.
@@ -178,11 +182,11 @@ export const OrderDetailsTable = ({
     }
 
     // Stripe Payment:
-    if (!paid && !pending && paymentMethod === 'Stripe' && stripeClientSecret) {
+    if (!paid && !pending && paymentMethod === 'Stripe' && stripeCheckoutSession?.client_secret) {
       // Why key={stripeClientSecret}? If the session is ever replaced (e.g. after a router.refresh()), the new client
       // secret forces a clean remount. Stripe's React providers treat the client secret as fixed after initialization,
       // so give it a key to force remounting.
-      return <StripeForm key={stripeClientSecret} clientSecret={stripeClientSecret} />
+      return <StripeForm key={stripeCheckoutSession.client_secret} clientSecret={stripeCheckoutSession.client_secret} />
     }
 
     return null
@@ -194,14 +198,21 @@ export const OrderDetailsTable = ({
   // # There's still some broken responsive behavior around the second section
   // # when the columns are stacked.
 
+  // ! Temporary.......................................
+  // console.log({
+  //   paymentMethod,
+  //   mode: process.env.NODE_ENV,
+  //   stripeClientSecret: stripeCheckoutSession?.client_secret,
+  //   stripeCheckoutSession
+  // })
   return (
     <>
-      {paymentMethod === 'Stripe' && process.env.NODE_ENV === 'development' && stripeClientSecret && (
+      {paymentMethod === 'Stripe' && process.env.NODE_ENV === 'development' && stripeCheckoutSession?.client_secret && (
         <div className='bg-card mb-4 overflow-x-auto rounded-lg border p-4'>
           <div className='text-primary mb-2 text-center font-medium'>
             Check <code>stripeClientSecret</code> during development to ensure it doesn't change repeatedly:
           </div>
-          <div className='text-secondary text-center text-sm'>{stripeClientSecret}</div>
+          <div className='text-secondary text-center text-sm'>{stripeCheckoutSession?.client_secret}</div>
         </div>
       )}
 

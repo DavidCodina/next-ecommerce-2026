@@ -6,9 +6,9 @@ import { getServerSessionOrThrow } from '@/server-utils'
 import { formatId } from '@/utils/formatId'
 
 import { Alert, Button, Page, PageContainer, Title } from '@/components'
-import { OrderDetailsTable } from './components'
+import { OrderDetails } from './components'
 import { getOrCreateStripeCheckoutSession } from './getOrCreateStripeCheckoutSession'
-
+import type Stripe from 'stripe'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -38,7 +38,7 @@ const OrderDetailsPage = async (props: {
     stripeCheckoutSession 
   ====================== */
 
-  let stripeClientSecret: string | null = null
+  let stripeCheckoutSession: Stripe.Response<Stripe.Checkout.Session> | null = null
   let stripeInitializationFailed = false
 
   // ⚠️ Regarding isOwner: an admin viewing the order does not need a checkout session.
@@ -62,8 +62,7 @@ const OrderDetailsPage = async (props: {
       //
       ///////////////////////////////////////////////////////////////////////////
 
-      const stripeCheckoutSession = await getOrCreateStripeCheckoutSession(order)
-      stripeClientSecret = stripeCheckoutSession.client_secret
+      stripeCheckoutSession = await getOrCreateStripeCheckoutSession(order)
     } catch (err) {
       console.error('Stripe checkout initialization failed:', err)
       stripeInitializationFailed = true
@@ -101,16 +100,12 @@ const OrderDetailsPage = async (props: {
     }
 
     return (
-      <OrderDetailsTable
+      <OrderDetails
         order={order}
-
         isAdmin={isAdmin}
         isOwner={isOwner}
-
-        stripeClientSecret={stripeClientSecret}
-
+        stripeCheckoutSession={stripeCheckoutSession}
         stripeInitializationFailed={stripeInitializationFailed}
-
         // Note: 'sb' in an identifier for sandbox accounts.
         paypalClientId={process.env.PAYPAL_CLIENT_ID || 'sb'}
       />
