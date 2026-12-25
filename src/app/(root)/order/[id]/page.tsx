@@ -4,6 +4,7 @@ import { AlertCircle, PackageSearch } from 'lucide-react'
 import { getOrderById } from '@/server-functions'
 import { getServerSessionOrThrow } from '@/server-utils'
 import { formatId } from '@/utils/formatId'
+import { serializeData } from '@/utils'
 
 import { Alert, Button, Page, PageContainer, Title } from '@/components'
 import { OrderDetails } from './components'
@@ -104,7 +105,20 @@ const OrderDetailsPage = async (props: {
         order={order}
         isAdmin={isAdmin}
         isOwner={isOwner}
-        stripeCheckoutSession={stripeCheckoutSession}
+        ///////////////////////////////////////////////////////////////////////////
+        //
+        // Not sure what part of stripeCheckoutSession caused this error:
+        //
+        //   ❌ Only plain objects can be passed to Client Components from Server Components.
+        //   Classes or other objects with methods are not supported.
+        //
+        // It might be currency_conversion.fx_rate. Since stripe-node v21, decimal fields such as
+        // this one use Stripe.Decimal instead of string, and a Decimal instance isn't a plain object.
+        // In any case, If you're going to pass the whole object then serialize it first.
+        //
+        ///////////////////////////////////////////////////////////////////////////
+
+        stripeCheckoutSession={serializeData(stripeCheckoutSession)}
         stripeInitializationFailed={stripeInitializationFailed}
         // Note: 'sb' in an identifier for sandbox accounts.
         paypalClientId={process.env.PAYPAL_CLIENT_ID || 'sb'}

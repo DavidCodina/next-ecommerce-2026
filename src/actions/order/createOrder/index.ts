@@ -68,7 +68,7 @@ export const createOrder = async () => {
         success: false,
         // ^ I don't love the redirectTo because it goes against
         // ^ my general convention, but it works for now.
-        redirectTo: '/shipping-address'
+        redirectTo: '/checkout'
       }
     }
 
@@ -78,7 +78,7 @@ export const createOrder = async () => {
         data: null,
         message: 'Missing payment method.',
         success: false,
-        redirectTo: '/payment-method'
+        redirectTo: '/checkout'
       }
     }
 

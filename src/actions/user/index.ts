@@ -1,6 +1,5 @@
 export * from './register'
-export * from './updateUserAddress'
-export * from './updateUserPaymentMethod'
+export * from './updateUserCheckout'
 
 //# export * from './getCurrentUser'
 //# export * from './getUsers'

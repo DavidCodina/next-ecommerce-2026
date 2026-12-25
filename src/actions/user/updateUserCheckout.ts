@@ -1,15 +1,11 @@
 'use server'
 
 import { z } from 'zod'
+
 import { prisma } from '@/lib/db/prisma'
 import { codes, formatZodErrors, serializeData } from '@/utils'
 import { getServerSession } from '@/server-utils'
-import { ResponsePromise, User, UserAddress } from '@/types'
-
-type Data = User
-type UpdateUserAddressResponsePromise = ResponsePromise<Data | null>
-type UpdateUserAddress = (userAddress: UserAddress) => UpdateUserAddressResponsePromise
-// type UpdateUserAddressResolvedResponse = Awaited<UpdateUserAddressResponsePromise>
+import { PAYMENT_METHODS } from '@/lib/constants'
 
 const UserAddressSchema = z.object({
   fullName: z.string().min(3, 'Name must be at least 3 characters'),
@@ -19,11 +15,25 @@ const UserAddressSchema = z.object({
   country: z.string().min(3, 'Country must be at least 3 characters')
 })
 
+const PaymentMethodSchema = z
+  .string()
+  .min(1, 'Payment method required.')
+  .refine((value) => PAYMENT_METHODS.includes(value), {
+    message: 'Invalid payment method.'
+  })
+
+const UserCheckoutSchema = z.object({
+  address: UserAddressSchema,
+  paymentMethod: PaymentMethodSchema
+})
+
+export type UpdateUserCheckoutInput = z.input<typeof UserCheckoutSchema>
+
 /* ========================================================================
 
 ======================================================================== */
 
-export const updateUserAddress: UpdateUserAddress = async (userAddress) => {
+export const updateUserCheckout = async (input: UpdateUserCheckoutInput) => {
   try {
     const session = await getServerSession()
 
@@ -36,7 +46,7 @@ export const updateUserAddress: UpdateUserAddress = async (userAddress) => {
       }
     }
 
-    const { data: zodData, error: zodError, success: zodSuccess } = UserAddressSchema.safeParse(userAddress)
+    const { data: zodData, error: zodError, success: zodSuccess } = UserCheckoutSchema.safeParse(input)
 
     if (zodSuccess === false) {
       const formattedZodErrors = formatZodErrors(zodError)
@@ -54,12 +64,13 @@ export const updateUserAddress: UpdateUserAddress = async (userAddress) => {
       where: { id: session.user.id },
       data: {
         address: {
-          fullName: zodData.fullName,
-          streetAddress: zodData.streetAddress,
-          city: zodData.city,
-          postalCode: zodData.postalCode,
-          country: zodData.country
-        }
+          fullName: zodData.address.fullName,
+          streetAddress: zodData.address.streetAddress,
+          city: zodData.address.city,
+          postalCode: zodData.address.postalCode,
+          country: zodData.address.country
+        },
+        paymentMethod: zodData.paymentMethod
       }
     })
 
@@ -80,3 +91,7 @@ export const updateUserAddress: UpdateUserAddress = async (userAddress) => {
     }
   }
 }
+
+export type UpdateUserCheckoutResponse = ReturnType<typeof updateUserCheckout>
+export type UpdateUserCheckoutResolvedResponse = Awaited<UpdateUserCheckoutResponse>
+export type UpdateUserCheckoutData = UpdateUserCheckoutResolvedResponse['data']

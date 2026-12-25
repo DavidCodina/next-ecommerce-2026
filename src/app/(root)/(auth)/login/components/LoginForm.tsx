@@ -181,7 +181,7 @@ const LoginForm = () => {
         // be the 307 redirect to '/login?callbackUrl=%2F...". That's the URL we're already on,
         // so the navigation looks like a no-op. To proved that it gets cached you can watch
         // what's requested in the Network tab. However, you can also verify by temporarily
-        // cache-busting here with something like this:router.replace(`/shipping-address?t=${Date.now()}`)
+        // cache-busting here with something like this:router.replace(`/checkout?t=${Date.now()}`)
         // This issue seems similar to the one mentioned here:
         //
         //   https://github.com/vercel/next.js/issues/88937

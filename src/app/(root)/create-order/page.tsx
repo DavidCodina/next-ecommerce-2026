@@ -18,7 +18,6 @@ import {
   TableHeader,
   TableRow
 } from '@/components'
-import { CheckoutSteps } from '@/components/CheckoutSteps'
 
 import type { UserAddress } from '@/types'
 
@@ -43,10 +42,10 @@ const CreateOrderPage = async () => {
   const paymentMethod = session?.user.paymentMethod
 
   // This compliments the userAddress check in createOrder server action.
-  if (!userAddress) redirect('/shipping-address')
+  if (!userAddress) redirect('/checkout')
 
   // This compliments the paymentMethod check in createOrder server action.
-  if (!paymentMethod) redirect('/payment-method')
+  if (!paymentMethod) redirect('/checkout')
 
   const { data: cart } = await getMyCart()
 
@@ -74,7 +73,7 @@ const CreateOrderPage = async () => {
               {userAddress.streetAddress}, {userAddress.city} {userAddress.postalCode}, {userAddress.country}{' '}
             </p>
             <div className='mt-3'>
-              <Link href='/shipping-address'>
+              <Link href='/checkout'>
                 <Button className='ml-auto flex min-w-25' size='sm'>
                   Edit
                 </Button>
@@ -90,7 +89,7 @@ const CreateOrderPage = async () => {
             <h2 className='text-primary text-lg font-semibold'>Payment Method</h2>
             <p>{user.paymentMethod}</p>
             <div className='mt-3'>
-              <Link href='/payment-method'>
+              <Link href='/checkout'>
                 <Button className='ml-auto flex min-w-25' size='sm'>
                   Edit
                 </Button>
@@ -181,8 +180,6 @@ const CreateOrderPage = async () => {
         >
           PLACE ORDER
         </Title>
-
-        <CheckoutSteps current={3} />
 
         {renderGrid()}
       </PageContainer>

@@ -39,7 +39,7 @@ const CartTable = ({ cart }: CartTableProps) => {
         <Button
           className='w-full'
           disabled={isPending}
-          onClick={() => startTransition(() => router.push('/shipping-address'))}
+          onClick={() => startTransition(() => router.push('/checkout'))}
           size='sm'
         >
           {isPending ? <Loader className='size-[1.25em] animate-spin' /> : <ArrowRight className='size-[1.25em]' />}{' '}
