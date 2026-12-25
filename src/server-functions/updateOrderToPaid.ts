@@ -31,31 +31,30 @@ import type { PaymentStatus } from '@/types'
 ======================================================================== */
 ///////////////////////////////////////////////////////////////////////////
 //
-// # Task 1: Push to Vercel and test both PayPal and Stripe flows, including sendPurchaseReceipt().
+// # Task 1: Create additional nav links for admin pages.
 //
-// # Task 2: The PayPal flow also needs a success screen.
+// # Task 2: Look for and remove all instances of revalidatePath(). Then test the build version.
 //
-// # Task 3: Review problem with Prisma Order schema:
+// # Task 3: The PayPal flow also needs a success screen.
+//
+// # Task 4: Review problem with Prisma Order schema:
 // # user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 //
-// # Task 4: Update forms with TanStack form.
+// # Task 5: Update forms with TanStack form.
 //
-// # Task 5: Create additional nav links for admin pages.
+// Bonus:
 //
-// # Task 6: Have a Cron job for orphaned images on UploadThing.
+// Have a Cron job for orphaned images on UploadThing.
 //
-// # Task 7: Have a Cron job for orphaned carts.
+// Have a Cron job for orphaned carts.
 //
-// # Task 8: Potentially have a cron job for orphaned orders.
-// # Note in this app the order is created beforehand. However,
-// # I have also seen orders being created in the DB AFTER a
-// # successful payment (e.g., WDS at 2:54:00 - https://www.youtube.com/watch?v=iqrgggs0Qk0)
+// Potentially have a cron job for orphaned orders.
 //
-// # Task 9: Consider how you would go about changing this app so user's are NOT
-// # required to sign up just to make a purchase. First outline the current flow,
-// # and then feed it into Claude.
+// Consider how you would go about changing this app so user's are NOT
+// required to sign up just to make a purchase. First outline the current flow,
+// and then feed it into Claude.
 //
-// # Consider rate limiting - look into Upstash.
+// Consider rate limiting - look into Upstash.
 //
 ///////////////////////////////////////////////////////////////////////////
 
