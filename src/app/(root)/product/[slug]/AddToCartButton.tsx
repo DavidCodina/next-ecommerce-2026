@@ -1,7 +1,7 @@
 'use client'
 
 import { useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+// import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Loader, Minus, Plus } from 'lucide-react'
 
@@ -25,7 +25,7 @@ type AddToCartButtonProps = {
 // # Currently, when pending the +/- turn to spinners. Obviously, that's not what we want.
 
 export const AddToCartButton = ({ cart = null, item }: AddToCartButtonProps) => {
-  const router = useRouter()
+  // const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   /* ======================
@@ -38,20 +38,15 @@ export const AddToCartButton = ({ cart = null, item }: AddToCartButtonProps) => 
     }
     startTransition(async () => {
       const { message, success } = await addItemToCart(item)
-      if (success === true) {
-        // ^ Not a fan of directly toasting res.message.
-        toast.success(message, {
-          // https://sonner.emilkowal.ski/toast
-          action: {
-            label: 'Go To Cart',
-            onClick: () => router.push('/cart')
-          },
-          duration: Infinity
-        })
-        return
-      }
+      // if (success === true) {
+      //   toast.success(message, {
+      //     // https://sonner.emilkowal.ski/toast
+      //     action: { label: 'Go To Cart', onClick: () => router.push('/cart') },
+      //     duration: Infinity
+      //   })
+      //   return
+      // }
       if (success === false) {
-        // ^ Not a fan of directly toasting res.message.
         toast.error(message)
         return
       }
@@ -68,12 +63,12 @@ export const AddToCartButton = ({ cart = null, item }: AddToCartButtonProps) => 
     }
     startTransition(async () => {
       const { message, success } = await removeItemFromCart(item.productId)
-      // ^ Not a fan of directly toasting res.message.
-      if (success === true) {
-        toast.success(message)
-        return
-      }
-      // ^ Not a fan of directly toasting res.message.
+
+      // if (success === true) {
+      //   toast.success(message)
+      //   return
+      // }
+
       if (success === false) {
         toast.error(message)
         return

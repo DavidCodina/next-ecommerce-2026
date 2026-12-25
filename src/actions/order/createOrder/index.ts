@@ -39,7 +39,7 @@ const CreateOrderSchema = z.object({
 
 ======================================================================== */
 // # Test this by manually deleting paymentMethod, address, etc.
-// # after navigating to '/place-order'
+// # after navigating to '/create-order'
 
 // Called by CreateOrderButton.
 export const createOrder = async () => {

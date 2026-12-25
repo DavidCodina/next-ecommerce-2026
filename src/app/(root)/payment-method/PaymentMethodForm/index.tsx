@@ -151,7 +151,7 @@ export const PaymentMethodForm = ({ preferredPaymentMethod }: PaymentMethodFormP
         }
 
         toast.success('Payment method complete!')
-        router.push('/place-order')
+        router.push('/create-order')
       } catch (err) {
         if (err && typeof err === 'object' && 'message' in err) {
           toast.error(err.message)

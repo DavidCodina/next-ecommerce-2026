@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 
 export const instant = false
 
-const PlaceOrderPage = async () => {
+const CreateOrderPage = async () => {
   const session = await getServerSessionOrThrow()
 
   const user = session?.user
@@ -190,4 +190,4 @@ const PlaceOrderPage = async () => {
   )
 }
 
-export default PlaceOrderPage
+export default CreateOrderPage
